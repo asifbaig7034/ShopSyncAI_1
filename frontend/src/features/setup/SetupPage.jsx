@@ -73,7 +73,7 @@ export default function SetupPage({ onAuthenticated }) {
     <div className="app-shell">
       <header className="site-header">
         <div className="brand brand--logo"><img src="/shopsync-logo.png" alt="ShopSync AI" /></div>
-        <span className="header-context">Owner workspace</span>
+        <div className="site-header__links"><a className="button button--quiet" href="/">Customer shop</a><span className="header-context">Owner workspace</span></div>
       </header>
       <main className="workspace">
         <section className="intro">
@@ -117,6 +117,8 @@ export default function SetupPage({ onAuthenticated }) {
             <button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create owner account' : mode === 'forgot' ? 'Email reset code' : mode === 'reset' ? 'Reset password' : 'Log in'}</button>
           </form>
           {notice && <div className={`auth-notice ${noticeKind === 'success' ? 'auth-notice--success' : ''}`} role={noticeKind === 'success' ? 'status' : 'alert'}>{notice}</div>}
+          <p className="settings-help">Invited team member? <a href="/staff">Staff sign in</a></p>
+          <p className="settings-help">Shopping here? <a href="/">Open the customer shop</a>.</p>
         </section>
       </main>
     </div>

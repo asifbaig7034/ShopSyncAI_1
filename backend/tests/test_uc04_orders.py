@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from uuid import uuid4
 
 import pytest
+
+from backend.app.application.services.order_engine import db as ledger
 
 
 @pytest.fixture
@@ -80,6 +83,83 @@ def test_uc4_source_key_replay_must_match_customer_and_items(owner_orders):
     different = draft(client, headers, item["id"], source_key=key, phone="923009999999")
     assert different.status_code == 409
     assert len(client.get("/api/orders", headers=headers).json()) == 1
+
+
+def test_uc4_source_key_replays_original_request_after_edit_and_confirmation(owner_orders):
+    client, _db, headers, _demo_headers = owner_orders
+    item = product(client, headers, stock=4)
+    key = uuid4().hex
+    first = draft(client, headers, item["id"], source_key=key)
+    assert first.status_code == 201, first.text
+    order_id = first.json()["id"]
+    assert "source_payload" not in first.json()
+
+    edited = client.patch(f"/api/orders/{order_id}/draft", headers=headers, json={
+        "items": [{"product_id": item["id"], "quantity": 2}],
+        "delivery_address": "Updated Street, Lahore", "payment_method": "BANK_TRANSFER",
+    })
+    assert edited.status_code == 200, edited.text
+    replay = draft(client, headers, item["id"], source_key=key)
+    assert replay.status_code == 201 and replay.json()["id"] == order_id
+    assert replay.json()["delivery_address"] == "Updated Street, Lahore"
+
+    # The current edited fields are not a valid reuse of the original key.
+    changed = client.post("/api/orders/drafts", headers=headers, json={
+        "phone": "923001234567", "name": "Customer",
+        "items": [{"product_id": item["id"], "quantity": 2}],
+        "delivery_address": "Updated Street, Lahore",
+        "payment_method": "BANK_TRANSFER", "source_key": key,
+    })
+    assert changed.status_code == 409
+
+    confirmed = client.post(f"/api/orders/{order_id}/confirm", headers=headers)
+    assert confirmed.status_code == 200 and confirmed.json()["status"] == "CONFIRMED"
+    balance = client.get("/api/finance", headers=headers).json()["booked_net_cents"]
+    replay = draft(client, headers, item["id"], source_key=key)
+    assert replay.status_code == 201 and replay.json()["id"] == order_id
+    assert replay.json()["status"] == "CONFIRMED"
+    assert len(client.get("/api/orders", headers=headers).json()) == 1
+    assert client.get("/api/products", headers=headers).json()[0]["stock_qty"] == 2
+    assert client.get("/api/finance", headers=headers).json()["booked_net_cents"] == balance
+    assert "source_payload" not in replay.json()
+
+
+def test_uc4_source_key_rejects_changes_to_original_name_address_or_payment(owner_orders):
+    client, _db, headers, _demo_headers = owner_orders
+    item = product(client, headers)
+    key = uuid4().hex
+    original = {
+        "phone": "923001234567", "name": "Customer",
+        "items": [{"product_id": item["id"], "quantity": 1}],
+        "delivery_address": "Main Street, Lahore", "payment_method": "COD",
+        "source_key": key,
+    }
+    first = client.post("/api/orders/drafts", headers=headers, json=original)
+    assert first.status_code == 201, first.text
+    for changed in ({"name": "Another Name"}, {"delivery_address": "New Address"},
+                    {"payment_method": "BANK_TRANSFER"},
+                    {"items": [{"product_id": item["id"], "quantity": 2}]}):
+        response = client.post("/api/orders/drafts", headers=headers, json={**original, **changed})
+        assert response.status_code == 409, response.text
+    assert len(client.get("/api/orders", headers=headers).json()) == 1
+
+
+def test_uc4_source_key_migration_keeps_legacy_orders(owner_orders):
+    client, _db, headers, _demo_headers = owner_orders
+    item = product(client, headers)
+    key = uuid4().hex
+    created = draft(client, headers, item["id"], source_key=key)
+    assert created.status_code == 201, created.text
+    # Simulate a ledger written before source snapshots existed.
+    with ledger.transaction() as connection:
+        connection.execute("ALTER TABLE orders DROP COLUMN source_payload")
+    ledger.initialize()
+    with closing(ledger.connect()) as connection:
+        assert "source_payload" in {row["name"] for row in connection.execute("PRAGMA table_info(orders)")}
+        assert connection.execute("SELECT source_payload FROM orders WHERE id=?",
+                                  (created.json()["id"],)).fetchone()["source_payload"] is None
+    replay = draft(client, headers, item["id"], source_key=key)
+    assert replay.status_code == 201 and replay.json()["id"] == created.json()["id"]
 
 
 def test_uc4_risk_requires_approval_and_rechecks_stock(owner_orders, monkeypatch):

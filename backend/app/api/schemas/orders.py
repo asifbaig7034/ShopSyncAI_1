@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProductIn(BaseModel):
-    sku: str = Field(min_length=1, max_length=32)
+    # Optional: the server generates a SKU and a distinct immutable product ID.
+    sku: str = Field(default="", max_length=32)
     name: str = Field(min_length=1, max_length=100)
     price_cents: int = Field(ge=0, le=100_000_000)
     stock_qty: int = Field(ge=0, le=1_000_000)
@@ -28,14 +29,23 @@ class DraftIn(BaseModel):
     name: str = Field(default="", max_length=100)
     items: list[ItemIn] = Field(min_length=1, max_length=25)
     delivery_address: str = Field(min_length=1, max_length=500)
-    payment_method: Literal["COD", "BANK_TRANSFER"] = "COD"
+    payment_method: Literal["COD", "BANK_TRANSFER", "SANDBOX_CARD", "SAFEPAY_SANDBOX"] = "COD"
     source_key: str = Field(min_length=8, max_length=100)
 
 
 class EditDraftIn(BaseModel):
     items: list[ItemIn] = Field(min_length=1, max_length=25)
     delivery_address: str = Field(min_length=1, max_length=500)
-    payment_method: Literal["COD", "BANK_TRANSFER"] | None = None
+    payment_method: Literal["COD", "BANK_TRANSFER", "SANDBOX_CARD", "SAFEPAY_SANDBOX"] | None = None
+
+
+class SandboxPaymentIn(BaseModel):
+    """Local test result only; amounts and order identity come from the server."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["success", "decline"]
+    attempt_key: str = Field(min_length=8, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class DecisionIn(BaseModel):

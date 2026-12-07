@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from backend.app.core.config import get_settings
-from .llm import _ALLOWED, _synthetic_text, parse_intent_json
+from .llm import _ALLOWED, _ROUTING_BUDGET_SECONDS, _synthetic_text, parse_intent_json
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -80,7 +80,7 @@ def classify_local_request(message: str, settings=None) -> tuple[list[str] | Non
                 "role": "system",
                 "content": (
                     "Classify a fictional shop owner's request. Return JSON only, with an intents "
-                    "array containing one or more of: products, stock, orders, risk, unsupported. "
+                    "array containing one or more of: products, stock, shipping, orders, risk, unsupported. "
                     "Use all matching labels, without repeating them. For unrelated requests use "
                     "unsupported. Never answer the user's question or invent product facts. "
                     "Use the schema: " + json.dumps(schema, separators=(",", ":"))
@@ -105,7 +105,7 @@ def classify_local_request(message: str, settings=None) -> tuple[list[str] | Non
     # outage can recover; the first attempt reserves time for a retry even
     # when its socket times out. Invalid replies and permanent HTTP errors
     # must not be retried or presented as valid model classifications.
-    budget = settings.ollama_timeout_seconds
+    budget = min(settings.ollama_timeout_seconds, _ROUTING_BUDGET_SECONDS)
     deadline = monotonic() + budget
     for attempt in range(2):
         remaining = deadline - monotonic()

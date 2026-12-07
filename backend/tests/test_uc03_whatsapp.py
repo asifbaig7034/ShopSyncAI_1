@@ -8,6 +8,7 @@ from threading import Event
 import pytest
 
 from backend.app.application.services import customer_service, order_service
+from backend.app.core.config import get_settings
 
 
 def owner_login(client):
@@ -19,8 +20,12 @@ def owner_login(client):
     return {"Authorization": "Bearer " + response.json()["access_token"]}
 
 
-def test_simulator_owner_auth_and_disabled_live_webhook(demo):
-    client, _db, _, demo_headers = demo
+def test_simulator_owner_auth_and_disabled_live_webhook(demo, monkeypatch):
+    client, db, _, demo_headers = demo
+    # A developer's private .env may enable live messaging. This case must
+    # explicitly exercise the disabled branch regardless of local secrets.
+    monkeypatch.setenv("WHATSAPP_LIVE_ENABLED", "false")
+    get_settings.cache_clear()
     msg = {"customer_id": "923001234567", "text": "Hello"}
     assert client.post("/api/demo/messages", json=msg).status_code == 401
     assert client.post("/api/demo/messages", headers=demo_headers, json=msg).status_code == 403
@@ -28,6 +33,7 @@ def test_simulator_owner_auth_and_disabled_live_webhook(demo):
     assert client.post("/api/demo/messages", headers=headers, json=msg).status_code == 200
     assert client.get("/api/webhooks/whatsapp").status_code == 503
     assert client.post("/api/webhooks/whatsapp", json={"entry": []}).status_code == 503
+    assert db.conversations.count_documents({"channel": "whatsapp"}) == 0
 
 
 def test_customer_reply_uses_uc4_products_in_three_languages(demo, monkeypatch):

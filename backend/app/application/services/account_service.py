@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
@@ -26,6 +28,10 @@ class SignupUnavailable(Exception):
     """The one-brand owner account already exists."""
 
 
+class SettingsUpdateConflict(Exception):
+    """Another owner settings update won the optimistic concurrency check."""
+
+
 def public_owner(owner: dict) -> dict:
     return {
         "id": str(owner["_id"]), "name": owner["name"],
@@ -37,33 +43,110 @@ def public_owner(owner: dict) -> dict:
 def public_owner_settings(owner: dict) -> dict:
     profile = owner.get("business_profile") or {}
     switches = owner.get("agent_settings") or {}
+    thresholds = owner.get("thresholds") or {}
+    approval_rules = owner.get("approval_rules") or {}
+    return_policy = owner.get("return_policy") or {}
     return {
         "business_profile": {
             "name": profile["name"],
             "contact": profile.get("contact", ""),
             "currency": profile.get("currency", "PKR"),
             "language": profile.get("language", "English"),
+            "delivery_options": profile.get("delivery_options", ""),
         },
         "agent_settings": {
             "customer_commerce": switches.get("customer_commerce", False),
             "inventory_logistics": switches.get("inventory_logistics", False),
         },
+        "thresholds": {
+            "low_stock": thresholds.get("low_stock", 5),
+            "high_risk_score": thresholds.get("high_risk_score", 50),
+        },
+        "approval_rules": {"review_all_orders": approval_rules.get("review_all_orders", False)},
+        "return_policy": {"return_days": return_policy.get("return_days", 14)},
     }
 
 
-def update_owner_settings(db, owner: dict, payload: OwnerSettingsUpdate) -> dict | None:
-    """Change only allowlisted fields on an actual owner in one Mongo write."""
-    updates = {}
-    if payload.business_profile is not None:
-        updates.update({f"business_profile.{key}": value
-                        for key, value in payload.business_profile.model_dump(exclude_unset=True).items()})
-    if payload.agent_settings is not None:
-        updates.update({f"agent_settings.{key}": value
-                        for key, value in payload.agent_settings.model_dump(exclude_unset=True).items()})
+def update_owner_settings(db, owner: dict, payload: OwnerSettingsUpdate, *,
+                          action_key: str | None = None,
+                          action_payload: str | None = None) -> dict | None:
+    """Save settings and a privacy-safe audit event atomically in the owner document.
+
+    The versioned conditional update makes concurrent writes recalculate the
+    actual changed fields instead of creating misleading or duplicate events.
+    Only names of changed allowlisted fields appear in the bounded audit log.
+    """
+    desired = payload.model_dump(exclude_unset=True)
+    if action_key is not None:
+        # Store only an owner-scoped digest and the allowlisted switch/action.
+        # A marker and the actual setting change are committed in the SAME
+        # owner-document update. Mongo HTTP receipts may be lost or pruned.
+        if (not re.fullmatch(r"[a-f0-9]{64}", action_key)
+                or action_payload not in {
+                    "customer_commerce:0", "customer_commerce:1",
+                    "inventory_logistics:0", "inventory_logistics:1",
+                }):
+            raise ValueError("Invalid agent settings action reference.")
+        code, enabled = action_payload.split(":")
+        if desired != {"agent_settings": {code: enabled == "1"}}:
+            raise ValueError("Agent settings action does not match its request.")
     owner_filter = {"_id": owner["_id"], "role": "owner", "demo": False}
-    if not db.owners.update_one(owner_filter, {"$set": updates}).matched_count:
-        return None
-    return db.owners.find_one(owner_filter)
+    for _ in range(10):
+        current = db.owners.find_one(owner_filter)
+        if current is None:
+            return None
+        if action_key is not None:
+            markers = current.get("chat_agent_action_keys") or {}
+            previous = markers.get(action_key)
+            if previous is not None:
+                if previous.get("action_payload") != action_payload:
+                    raise SettingsUpdateConflict("This chat reference belongs to another agent action.")
+                return current  # A later settings change must not be undone by a retry.
+            if len(markers) >= 2000:
+                raise SettingsUpdateConflict(
+                    "Chat agent change history is full; use Settings to change agents."
+                )
+        effective = public_owner_settings(current)
+        updates = {
+            f"{section}.{key}": value
+            for section, values in desired.items()
+            for key, value in values.items()
+            if effective[section][key] != value
+        }
+        if not updates and action_key is None:
+            return current
+        changed_fields = sorted(updates)
+        if action_key is not None:
+            updates["chat_agent_action_keys." + action_key] = {
+                "action_payload": action_payload,
+            }
+        audit_event = ({
+            "id": uuid4().hex,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "changes": changed_fields,
+        } if changed_fields else None)
+        match = dict(owner_filter)
+        if "settings_version" in current:
+            match["settings_version"] = current["settings_version"]
+        else:
+            match["settings_version"] = {"$exists": False}
+        operation = {"$set": updates, "$inc": {"settings_version": 1}}
+        if audit_event is not None:
+            operation["$push"] = {"settings_audit": {
+                "$each": [audit_event], "$slice": -100,
+            }}
+        result = db.owners.update_one(match, operation)
+        if result.matched_count:
+            return db.owners.find_one(owner_filter)
+    raise SettingsUpdateConflict("Owner settings changed concurrently; retry the update.")
+
+
+def list_settings_audit(db, owner: dict, limit: int = 50) -> list[dict]:
+    """Return recent owner-only settings changes without any free-text values."""
+    doc = db.owners.find_one({"_id": owner["_id"], "role": "owner", "demo": False},
+                             {"settings_audit": 1}) or {}
+    events = doc.get("settings_audit") or []
+    return list(reversed(events))[:max(1, min(limit, 100))]
 
 
 def register_owner(db, payload: OwnerSignup) -> dict:
@@ -75,8 +158,12 @@ def register_owner(db, payload: OwnerSignup) -> dict:
         "role": "owner",
         "singleton_key": "primary_owner",
         "password_hash": PASSWORD_HASH.hash(payload.password),
-        "business_profile": {"name": payload.business_name.strip(), "contact": "", "currency": "PKR", "language": "English"},
+        "business_profile": {"name": payload.business_name.strip(), "contact": "", "currency": "PKR", "language": "English", "delivery_options": ""},
         "agent_settings": {"customer_commerce": True, "inventory_logistics": True},
+        "thresholds": {"low_stock": 5, "high_risk_score": 50},
+        "approval_rules": {"review_all_orders": False},
+        "return_policy": {"return_days": 14},
+        "settings_version": 0,
         "demo": False,
         "created_at": datetime.now(timezone.utc),
     }

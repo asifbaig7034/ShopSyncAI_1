@@ -1,4 +1,4 @@
-"""UC-1: owner-managed WhatsApp verification, without messaging or webhooks."""
+"""UC-1: owner-managed WhatsApp read verification for the separate UC-3 channel."""
 
 from __future__ import annotations
 
@@ -28,6 +28,29 @@ def _owner_id(owner: dict) -> str:
 def status(request: Request, owner: dict = Depends(require_real_owner)) -> WhatsAppStatus:
     result = whatsapp_status(database_for_request(request), _owner_id(owner), get_settings())
     return WhatsAppStatus.model_validate(result)
+
+
+@router.get("/readiness")
+def readiness(request: Request, owner: dict = Depends(require_real_owner)) -> dict:
+    """Show server prerequisites without returning secrets or claiming Meta delivery."""
+    settings = get_settings()
+    connection = whatsapp_status(database_for_request(request), _owner_id(owner), settings)
+    live_mode_enabled = settings.whatsapp_live_enabled
+    persistent_database = bool(settings.mongodb_uri)
+    webhook_secrets_configured = (
+        len(settings.whatsapp_verify_token.get_secret_value()) >= 16
+        and len(settings.whatsapp_app_secret.get_secret_value()) >= 16
+    )
+    verified_connection = connection["status"] == "meta_read_verified"
+    return {
+        "live_mode_enabled": live_mode_enabled,
+        "persistent_database_configured": persistent_database,
+        "webhook_secrets_configured": webhook_secrets_configured,
+        "verified_connection": verified_connection,
+        "local_prerequisites_ready": all((live_mode_enabled, persistent_database,
+                                           webhook_secrets_configured, verified_connection)),
+        "external_meta_subscription_verified": False,
+    }
 
 
 @router.post("/connect", response_model=WhatsAppStatus)

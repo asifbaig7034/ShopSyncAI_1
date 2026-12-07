@@ -16,7 +16,7 @@ does **not** send a live WhatsApp message.
    `GET /api/owner/events` also drains due work for the signed-in real owner.
    The dispatcher assigns the event to the one registered brand owner in
    MongoDB, saves a stable event ID, then invokes enabled agent subscribers.
-3. Order changes reach Inventory & Logistics; low or replenished stock reaches
+3. Order changes reach Supply Chain & Operations; low or replenished stock reaches
    Customer & Commerce. These subscribers acknowledge the event and never
    change stock, refund an order or send a customer message. `risk.held` is
    visible to the owner but remains `unhandled` until UC-9's Risk & Trust agent
@@ -56,7 +56,7 @@ npm run dev
 
 Sign in as the real brand owner. In **Orders**, add a fictional product with
 stock of 5 and create/confirm a one-item order. Check **Agent activity**:
-`order.confirmed` should be observed by Inventory & Logistics, and a
+`order.confirmed` should be observed by Supply Chain & Operations, and a
 threshold crossing below the default `SHOPSYNC_LOW_STOCK_THRESHOLD=5` should
 also produce `stock.low`, observed by Customer & Commerce. In **Owner chat**,
 ask `Show stock and recent orders` to see the updated saved ledger. Cancel

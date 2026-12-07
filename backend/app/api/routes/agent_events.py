@@ -40,4 +40,26 @@ def list_agent_events(request: Request, owner: dict = Depends(require_real_owner
             "details": row.get("details", {}),
             "created_at": created_at.isoformat() if isinstance(created_at, datetime) else "",
         })
-    return {"events": events, "pending": result.get("pending", 0)}
+    # Customer & Commerce activity is stored without raw customer messages.
+    # This endpoint requires a real owner; the exact query stays in the
+    # separate owner-only Customer inbox and never in the customer storefront.
+    customer_rows = database.customer_assistant_events.find({
+        "owner_id": str(owner["_id"]),
+    }).sort("created_at", -1).limit(30)
+    for row in customer_rows:
+        outcome = row.get("outcome")
+        if outcome not in ("answered", "owner_review"):
+            continue
+        created_at = row.get("created_at")
+        events.append({
+            "event_id": str(row["_id"]),
+            "event_type": "customer.message." + outcome,
+            "status": outcome,
+            "target_agents": ["customer_commerce"],
+            "agent_responses": [{"agent": "customer_commerce"}],
+            "failed_agents": [], "skipped_agents": [],
+            "details": {"conversation_id": row.get("conversation_id", "")},
+            "created_at": created_at.isoformat() if isinstance(created_at, datetime) else "",
+        })
+    events.sort(key=lambda item: item["created_at"], reverse=True)
+    return {"events": events[:30], "pending": result.get("pending", 0)}

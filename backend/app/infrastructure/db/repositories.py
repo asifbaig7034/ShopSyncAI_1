@@ -84,8 +84,17 @@ def history_for_owner(db: Any, owner_id: str, conversation_id: str, limit: int =
             "result": str(result),
             "routed_agents": run.get("routed_agents", []),
             "mode": run.get("mode", "unknown"),
+            "needs_clarification": bool(run.get("needs_clarification", False)),
             "warnings": warnings if isinstance(warnings, list) else [],
             "approval_request_id": run.get("approval_request_id"),
+            "customer_cases": (raw_result.get("customer_cases", [])
+                               if isinstance(raw_result, dict) else []),
+            "customer_reply_target": (raw_result.get("customer_reply_target")
+                                      if isinstance(raw_result, dict) else None),
+            "customer_reply_status": (raw_result.get("customer_reply_status")
+                                      if isinstance(raw_result, dict) else None),
+            "displayed_risk_order_ids": (raw_result.get("displayed_risk_order_ids", [])
+                                         if isinstance(raw_result, dict) else []),
             "created_at": created.isoformat() if isinstance(created, datetime) else str(created or ""),
         })
     return rows

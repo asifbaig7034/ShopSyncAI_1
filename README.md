@@ -1,37 +1,133 @@
 # ShopSync AI - owner account, orchestrator, customer inbox and orders
 
-The owner app includes UC-3 customer inbox and UC-4 orders. See
-[the integration checkpoint](docs/uc3-uc4-integration.md) for the local
-demo flow and [real agent events](docs/uc2-real-events.md) for how committed
-order and stock changes reach UC-2.
+The web app opens a local customer storefront at `/` and keeps the protected
+owner workspace at `/owner`; invited staff use `/staff`. Guests can browse and
+send an order request with a contact number and delivery address without
+signing in. Questions and complaints require a customer account: Customer &
+Commerce answers grounded product and budget questions in English, Urdu or
+Roman Urdu, and sends uncertain or human-needed cases to the owner. The owner
+Inbox shows the exact customer query; Agent Activity is owner-only. An entered
+phone number never grants access to another customer's account history.
 
-This repository implements **UC-2, Send Request to Orchestrator**, and the
-UC-1 owner-account flows (signup, login, logout, settings and password recovery). The Business Owner
+With explicit customer WhatsApp consent, a verified Meta connection and an
+approved order template, the system can request confirmation directly on
+WhatsApp. Only an authenticated reply linked to that exact template confirms
+a low-risk UC-4 order; high-risk cases require owner approval. Without those
+prerequisites, an order request stays pending and no WhatsApp send or sale is
+claimed. See [Customer & Commerce setup](docs/customer-commerce-agent.md),
+[the storefront guide](docs/customer-storefront.md), and
+[UC-4 customer order actions](docs/uc4-customer-order-actions.md), and
+[product pictures, videos and unique IDs](docs/product-media.md). The owner
+workspace includes UC-3 Customer inbox and UC-4 Orders; the root Orders screen
+shows the shared ledger's finance summary and activity. See
+[the integration checkpoint](docs/uc3-uc4-integration.md) and
+[real agent events](docs/uc2-real-events.md).
+After merging the teammate's separate MongoDB UC-4 branch, keep running the
+**root** backend and `frontend/` app. Its `ShopSyncAI_UC4_Orders/shopsync-uc4/`
+directory is an independently runnable reference application, not an extra
+page in the owner dashboard. The root **Orders** screen now displays the
+order finance summary, activity history, and order-notice statuses from
+the shared UC-4 ledger. Signed live WhatsApp customers can create, edit and
+confirm drafts or request cancellation/returns. Order notices reach Meta only
+after a verified signed customer interaction and while its reply window is
+open; unverified simulator rows remain local. See [UC-4 branch integration](docs/uc3-uc4-integration.md)
+for exactly what was ported and why the standalone MongoDB service was not
+substituted for the existing SQLite ledger.
+
+The owner request flow runs on a compiled LangGraph `StateGraph` in
+`backend/app/application/orchestrator/coordinator.py`. Its nodes route an
+owner request through classification, clarification or enabled specialist
+handlers, then combine the answer and save the run. LangGraph coordinates
+our existing functions; Ollama or Gemini supplies intent classification when
+configured. A local rules fallback is labelled as a demo. The separate
+UC-4 event outbox/dispatcher still handles saved order and stock events.
+Owner Chat requests an explicit human review of each generated agent result:
+Supply Chain & Operations pauses first, then Customer/Commerce pauses if routed. The
+owner may approve, edit, or reject each draft before the graph combines a
+reply. The API keeps `review_agents=false` by default for existing integrations;
+the Owner Chat UI sends `review_agents=true`. Pauses use LangGraph checkpoints
+and resume through owner-authenticated endpoints. Real MongoDB keeps paused
+reviews across backend restarts; local in-process demo storage does not.
+The Agent trace UI shows each node and its review status, while the
+`/api/owner/chat/checkpoints` endpoint exposes owner-scoped checkpoint metadata
+for inspection without replaying business actions. See
+[human review and checkpoints](docs/uc2-human-review.md).
+External LangSmith traces are optional: set `LANGSMITH_TRACING=true` and a
+private `LANGSMITH_API_KEY` in the project-root `.env` to see owner graph
+node timing and status for synthetic demo-owner requests only. Traces hide
+inputs, outputs and metadata; real owner requests never use external tracing.
+The existing owner chat history and audit remain local. In Owner chat, **New chat**
+starts a blank conversation while earlier chats remain in the signed-in owner's
+sidebar. Select an earlier chat to restore its saved replies or pending agent
+review. Use **Rename** beside a chat to change its sidebar title without changing
+its messages or order. The list survives backend restarts only when real MongoDB
+is configured.
+The real owner can ask that chat for the total order count and pending fraud
+review IDs, approve or reject one exact held order, list customer complaints
+or queries, and send an owner-authored reply to an exact customer conversation.
+These explicit write commands use authenticated, replay-safe service actions
+and save their outcomes in the same owner chat history; the Orders and
+Customer inbox tabs remain available for manual use. See
+[owner chat operations](docs/uc2-owner-chat-operations.md) for examples.
+See [LangGraph observability](docs/uc2-langgraph-observability.md).
+
+This repository implements **UC-2, Send Request to Orchestrator**, and local
+UC-1 owner-account flows (signup, login, logout, settings, password recovery
+and change). The Business Owner
 types a natural-language request into a small React chat. FastAPI checks an
 expiring owner session (or the older local-only demo token for verification), identifies relevant enabled handlers,
 obtains saved data-backed results, and displays one combined answer. Owner
 requests, responses, approval proposals, and agent events are recorded in
 MongoDB. UC-4 order/product writes use a separate SQLite ledger; a
 transactional SQLite event outbox delivers committed order/stock changes to
-MongoDB with retries. Live customer WhatsApp sending, shipping, payments,
-social publishing, and the remaining specialist agents are later work. Staff
-accounts, Instagram, Facebook, courier and payment integrations are later
-UC-1 steps. WhatsApp account read access can now be verified; this does not
-activate WhatsApp customer messaging or webhooks.
+MongoDB with retries. UC-3 includes an opt-in signed Meta WhatsApp webhook and
+durable queue for live customer/owner replies; that Meta path remains disabled
+until you configure your own Meta app, number, token and public HTTPS callback. The
+owner can save delivery options for customer replies; in-stock product
+suggestions use the same brand's catalogue and the current customer's own
+conversation. Complaints flag the owner inbox and notify an enabled read-only
+agent. A signed WhatsApp customer can ask `STATUS <order-id>` to read only
+their own order; a signed customer can also confirm a draft and cancel an
+eligible unshipped order. Fraud scores above the owner threshold and eligible
+return/refund requests still await owner decision. A limited
+invitation-only staff portal supports inventory restock and marking confirmed
+orders shipped in the local UC-4 ledger, without owner dashboard access.
+External Instagram, Facebook, courier and live payment integrations remain open;
+WhatsApp read access alone does not enable messaging. See
+[UC-1 implementation and limits](docs/uc1-completion.md).
 
-The owner can edit the brand name, contact, currency and preferred language in
-**Settings**, and turn the two working read-only agents on or off. Settings
-are saved for the signed-in real owner. Turning both agents off prevents owner
+For a phone linked through Whapi.Cloud instead of Meta's developer onboarding,
+see [Whapi.Cloud setup](docs/whapi-connection.md). Owner Settings verifies a
+separately saved channel token; a public HTTPS webhook and the one-time
+webhook secret are still required before inbound customer messages work.
+
+The owner can edit the brand name, contact, currency, preferred language,
+delivery options and low-stock and risk thresholds in **Settings**, and turn
+the two working specialist agents on or off. New orders need owner approval
+only when their fraud score is strictly greater than the saved threshold;
+the older `review_all_orders` account field is kept for compatibility but
+does not force every order into review.
+Settings are saved for the signed-in real owner with a bounded history of
+changed field names (no secret values). New UC-4 order confirmations use a
+snapshot of those thresholds; previous orders do not change when a
+policy is edited. Turning both agents off prevents owner
 chat from answering until one is enabled. Other agents remain future work.
 Currency and language are saved as preferences for later flows; changing the
 currency does not convert existing demo product/order prices or the current
 agent replies, which still display their stored PKR amounts.
 
-The two working read-only domains are Customer & Commerce (saved orders)
+The two working specialist domains are Customer & Commerce (saved orders)
 and Supply Chain & Operations (saved products and stock). They use the UC-4
 ledger for a real owner and seeded sample data for the older local demo owner.
 The eventual architecture has six specialist agents. These two domains do
-not send live external messages or make business changes.
+not send external customer messages through the owner chat. For a signed-in
+real owner they can prepare a shipment, product-price change, or refund
+proposal tied to an exact saved order/product; a separate owner confirmation
+is required before changing the local ledger. Marking shipped does not book
+a courier, and a Safepay refund still needs separate provider-side action.
+UC-3 Customer & Commerce answers signed-in customer product questions and
+hands unusual cases to the owner. Guest order requests remain private to the
+visitor session; live WhatsApp replies require a separate enabled Meta connection.
 
 ## Requirements
 
@@ -54,9 +150,10 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 Copy the generated token into the `SHOPSYNC_DEMO_OWNER_TOKEN` line of `.env`.
-Do **not** commit `.env`. For the simplest demo leave `MONGODB_URI` empty; the
-server automatically seeds an **in-memory** Mongo-compatible sample database,
-whose contents disappear when the backend restarts. Then start FastAPI:
+Do **not** commit `.env`. For a disposable owner-only demo you can leave
+`MONGODB_URI` empty; the server seeds an **in-memory** Mongo-compatible sample
+database that resets on backend restart. Returning customer accounts require
+`MONGODB_URI=mongodb://localhost:27017` and a running local MongoDB. Then start FastAPI:
 
 ```bash
 uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
@@ -70,15 +167,16 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal (`http://127.0.0.1:5173`).
-Create the owner account for your brand, then log in from the web app. Passwords
+Open the Vite URL shown in the terminal (`http://127.0.0.1:5173`) for the
+customer storefront. Visit `/owner` to create the owner account for your
+brand and sign in. Passwords
 are Argon2-hashed in MongoDB; only a digest of the random 12-hour session token
 is stored there. The web app keeps the returned bearer token in memory, so a
 page reload requires logging in again. Account creation is restricted to the
 local machine and to one real owner account for this single-brand prototype.
 The seeded fictional demo owner remains separate for the existing UC-2 verifier.
 
-## UC-1 first step: owner account
+## UC-1 owner account and limited staff
 
 Start MongoDB, install the new backend dependencies, and restart FastAPI before
 opening the frontend:
@@ -89,12 +187,60 @@ python -m pip install -r backend/requirements.txt
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Create the account on `http://127.0.0.1:5173`, enter your own email and a
+Create the account on `http://127.0.0.1:5173/owner`, enter your own email and a
 password of at least 12 characters, then open Owner Chat. A new owner's
 products and orders are initially empty: the fictional Cotton Shirt and
-DEMO-1001 belong to the separate seeded demo owner. Add your brand's records
-under your new owner ID in MongoDB until product/order forms exist. Password
-recovery uses a single-use code sent by configured SMTP (see below).
+DEMO-1001 belong to the separate seeded demo owner. Add products and orders
+through the owner **Orders** view. Password recovery uses a single-use code
+sent by configured SMTP (see below). Five login attempts per email and local
+peer are allowed in each 15-minute window; a successful login clears that
+counter. **Settings → Change password** ends all owner sessions and requires
+signing in again.
+
+In **Settings → Staff access**, the owner creates a one-time invitation with
+`inventory`, `orders`, or both permissions and shares its code privately.
+The invited person signs up at `http://127.0.0.1:5173/staff` within 24 hours.
+That staff workspace only reads limited product/order fields, adds stock or
+marks confirmed orders shipped as permitted. The owner can deactivate staff
+and end their access. Invitations are **shown once, not emailed**; staff
+password recovery separately uses configured SMTP. Never give staff the owner
+token or use the owner dashboard for staff tasks.
+
+## UC-4 free local payment sandbox
+
+With `DEMO_MODE=true`, **Orders** can create owner-only fictional orders using
+**Local test card (no real money)**. Confirm the order (and approve any owner
+review), then choose **Simulate declined** to leave it `UNPAID`, or **Simulate
+paid** to record `PAID_SANDBOX`. The app never collects a real card number or
+contacts a payment provider. Repeating a payment attempt with the same key is
+idempotent; cancellation and approved refunds of a successful test payment
+record `REFUNDED_SANDBOX` in the local ledger, not a real gateway refund.
+This mode requires a signed-in real owner and `DEMO_MODE=true`; keep the demo
+backend on loopback. COD and bank transfer orders are unchanged; staff and
+WhatsApp customers cannot trigger
+sandbox charges. See [payment sandbox details](docs/uc4-payment-sandbox.md).
+
+## Safepay test checkout (separate from local simulation)
+
+An optional, sandbox-only **Safepay test checkout** is available for
+`SAFEPAY_SANDBOX` owner orders after your private sandbox API keys, public
+HTTPS webhook and endpoint signing secret are configured. The app starts a
+Safepay tracker and offers its hosted **test** checkout in a separate tab.
+Only a valid, amount-matched signed webhook can update the order to
+`PAID_SAFEPAY_TEST`.
+The browser's return page cannot confirm payment. **Simulate paid** still
+operates exclusively in the local simulator and does not create Safepay
+transactions. Keep the two flows distinct and use only Safepay's sandbox
+credentials and test payment data. See [Safepay sandbox setup](docs/uc4-safepay-sandbox.md)
+for Windows steps and webhook setup. Live payment processing and provider
+refunds are not implemented. A failed Safepay attempt can be retried and
+leaves the test order unpaid until a supported signed success notification;
+Safepay-side refunds or reversals need separate manual reconciliation here.
+For a pending checkout, **Check Safepay status** can close/cancel the order
+only after Safepay confirms terminal cancellation/expiry; it never marks
+payment as paid. Active or ambiguous sessions remain pending for review.
+Automated tests use mocked Safepay responses; a real sandbox account checkout
+and webhook still need end-to-end verification before treating this as complete.
 
 ## UC-1 password recovery (local email demo)
 
@@ -126,8 +272,9 @@ This needs your WABA ID, phone-number ID and a Meta-issued access token; no
 such credentials are included in the repository. The backend calls Meta's
 Graph API before saving the token and shows **Meta read access verified** only
 when that exact number appears. This confirms read access, not permission to
-send customer messages, a registered phone number or a working webhook;
-UC-3 must implement and test those separately.
+send customer messages, a registered phone number or a working webhook. See
+[UC-3 live WhatsApp setup](docs/uc3-live-whatsapp.md) for the separately
+gated signed webhook, queue and integration requirements.
 
 Install the current backend requirements if needed, then create an encryption
 key **once** from the project root:
@@ -157,7 +304,7 @@ From the project root:
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
@@ -208,7 +355,7 @@ it does not create a second event or reprocess an acknowledged one. This is a
 simulation: it does not notify a live customer or change stock.
 
 Use **POST /api/owner/demo-events/demand-spike** to send a second, explicitly
-fictional event from Customer & Commerce to Inventory & Logistics. Its order
+fictional event from Customer & Commerce to Supply Chain & Operations. Its order
 count is made up for the demo, not inferred from actual orders. The read-only
 receiver acknowledges it without changing product stock. A future agent can
 subscribe to a declared event type by registering its handler in
@@ -219,9 +366,15 @@ subscribers that make business changes must deduplicate actions by event ID.
 
 The response identifies its mode. **Local rules demo** means no AI provider
 answered the request; this is a runnable prototype, **not full SRS UC-2
-completion**. No action that changes a price, issues a refund, or publishes a
-post is executed from chat. Proposals remain pending for an owner approval
-flow to be completed in the relevant later use case.
+completion**. An owner can ask `Ship order ORDER_ID`,
+`Set price of product PRODUCT_ID to PKR 1,200.00`, or `Refund order ORDER_ID`.
+Each request creates a separate business-action card with the exact saved
+target and proposed change. Agent draft review approves only the *answer*;
+the owner must then explicitly approve or reject the business action.
+Price changes are transactional, shipment changes local order status without
+booking a courier, and a Safepay refund records local bookkeeping only until
+the owner completes provider-side reimbursement. A demo owner cannot execute
+business actions, and publishing posts remains outside this prototype.
 
 ## Verify the running UC-2 prototype (PowerShell)
 
@@ -280,6 +433,10 @@ OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen2.5:1.5b
 OLLAMA_TIMEOUT_SECONDS=60
 ```
+
+Owner chat caps the classifier's two socket attempts to 2.5 seconds in total,
+even when `OLLAMA_TIMEOUT_SECONDS` is higher. A cold or slow local model may
+therefore produce a visibly labelled rules fallback; warm it before timing.
 
 Keep your existing owner token and `MONGODB_URI`; do **not** replace your
 current `.env` with `.env.example`. Any Gemini key can remain in `.env`, but
@@ -340,7 +497,8 @@ Restart FastAPI after changing `.env`. Never put the key in `frontend/.env`,
 `VITE_` variables, the chat box, or Git. The adapter classifies intent; product
 facts and agent outcomes still come from the shared database. This one-shot
 classification sets `store=false` so provider-side interaction storage is
-not requested. The timeout above bounds both network attempts together:
+not requested. Owner chat uses at most 2.5 seconds of the configured timeout
+for its two socket attempts together:
 requests exceeding the SRS three-second routing target are visibly warned
 about, and an unavailable model falls back to **Local rules demo**, never a
 falsely labelled Gemini reply. Run `--require-gemini` above to verify actual
@@ -392,6 +550,13 @@ python -m pytest -q backend/tests
 See [UC-2 SRS mapping](docs/uc2-srs-mapping.md) for which requirement is met
 by each module and which requirements remain for later implementation.
 
-## Complete team file structure
+## Project structure
 
-This repository includes every file in the approved project layout. Only **UC-2 is implemented**; the other use-case source, test, frontend, Docker and future documentation files are intentionally **empty (0 bytes)** for your teammates to implement. Empty routes/pages are **not registered** in the FastAPI or React entry points, so the existing UC-2 demo continues to run. Keep `backend/requirements.txt`: the blank `backend/pyproject.toml` is a placeholder, not an installation file. Add approved SRS and diagrams to `docs/srs/` and `docs/diagrams/` yourself after deciding repository visibility. Never commit `.env`, real credentials, `.venv` or `node_modules`.
+UC-1 owner/staff access, the UC-2 LangGraph owner-request orchestrator,
+UC-3 customer inbox and opt-in WhatsApp integration, and UC-4 products,
+orders and test payment flows have working local components. The remaining
+specialist domains and production integrations are still incomplete; see
+the UC-2 mapping and each use-case guide for the exact implementation
+boundary. Install from `backend/requirements.txt`; the blank
+`backend/pyproject.toml` is a placeholder, not an installation file.
+Never commit `.env`, real credentials, `.venv` or `node_modules`.

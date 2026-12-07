@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     # Classifying a real request can take longer than the three-second SRS
     # routing target. Keep an explicit bound and report slow routing to Owner.
     gemini_classify_timeout_seconds: float = Field(default=8.0, ge=1.0, le=30.0)
+    # External LangSmith traces are optional. The owner graph hides run inputs,
+    # outputs and metadata so tracing never needs raw customer/order data.
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr = SecretStr("")
+    langsmith_project: str = "shopsync-uc2"
     # Optional account recovery email. Leave the host empty until an SMTP
     # server (for example local Mailpit) is available.
     smtp_host: str = ""
@@ -38,6 +43,24 @@ class Settings(BaseSettings):
     # invalid key blocks connection writes; GET/DELETE remain available.
     integration_encryption_key: SecretStr = SecretStr("")
     meta_graph_version: str = Field(default="v26.0", pattern=r"^v[0-9]{1,3}\.[0-9]{1,2}$")
+    # UC-3 live messaging is opt-in. Verify incoming Meta signatures and the
+    # configured number before any inbound message reaches the owner inbox.
+    whatsapp_live_enabled: bool = False
+    whatsapp_verify_token: SecretStr = SecretStr("")
+    whatsapp_app_secret: SecretStr = SecretStr("")
+    # An approved utility template and explicit customer opt-in are required
+    # before a website-originated order can prompt WhatsApp outside 24 hours.
+    # The blank template name disables that optional outbound flow.
+    whatsapp_order_template_name: str = Field(default="", pattern=r"^$|^[a-z0-9_]{1,512}$")
+    whatsapp_order_template_language: str = Field(default="en_US", pattern=r"^[a-z]{2,3}(?:_[A-Z]{2})?$")
+    # Safepay is explicitly sandbox-only. Production credentials are never
+    # accepted and no live checkout URL is constructed by this application.
+    safepay_sandbox_enabled: bool = False
+    safepay_sandbox_api_key: SecretStr = SecretStr("")
+    safepay_sandbox_secret_key: SecretStr = SecretStr("")
+    safepay_sandbox_webhook_secret: SecretStr = SecretStr("")
+    safepay_sandbox_return_url: str = "http://127.0.0.1:8000/api/integrations/safepay/return"
+    safepay_sandbox_cancel_url: str = "http://127.0.0.1:8000/api/integrations/safepay/cancel"
 
 
 @lru_cache(maxsize=1)

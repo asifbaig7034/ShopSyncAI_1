@@ -1,0 +1,65 @@
+.workspace-tabs__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: #a65621;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.workspace-tabs button[aria-current='page'] .workspace-tabs__badge {
+  background: #fff;
+  color: #8e4317;
+}
+
+.owner-handover-notice {
+  margin: -10px 0 18px;
+  padding: 11px 14px;
+  border: 1px solid #efce9e;
+  border-radius: 9px;
+  background: #fff6e9;
+  color: #633e17;
+  font-size: 13px;
+}
+
+.owner-handover-notice button {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #684295;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.inbox-item--handover:not(.inbox-item--active) {
+  box-shadow: inset 3px 0 0 #d49952;
+}
+
+.inbox-ai-mode {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #e9edf9;
+  color: #35518e;
+  font-weight: 700;
+}
+
+.inbox-copy-id {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: #255f82;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -1,0 +1,52 @@
+{
+  "scope": "isolated existing pytest contract groups only",
+  "rows": [
+    {
+      "group": "owner_risk_actions",
+      "actual": {
+        "group": "owner_risk_actions",
+        "group_passed": true,
+        "counts": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "errors": 0
+        },
+        "pytest_exit_code": 0
+      },
+      "passed": true
+    },
+    {
+      "group": "fraud_threshold_channels",
+      "actual": {
+        "group": "fraud_threshold_channels",
+        "group_passed": true,
+        "counts": {
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "errors": 0
+        },
+        "pytest_exit_code": 0
+      },
+      "passed": true
+    },
+    {
+      "group": "owner_customer_web_reply",
+      "actual": {
+        "group": "owner_customer_web_reply",
+        "group_passed": true,
+        "counts": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "errors": 0
+        },
+        "pytest_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "passed": 3,
+  "total": 3
+}

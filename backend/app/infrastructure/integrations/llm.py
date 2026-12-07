@@ -18,7 +18,13 @@ from urllib.request import Request, urlopen
 from backend.app.core.config import get_settings
 
 _URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
-_ALLOWED = frozenset({"products", "stock", "orders", "risk", "unsupported"})
+_ALLOWED = frozenset({"products", "stock", "shipping", "orders", "risk", "unsupported"})
+# Keep HTTP classification within most of UC-2's three-second routing target;
+# database and graph work need the remaining time. A cold or slow provider
+# fails visibly and falls back to explicitly labelled local demo rules.
+_ROUTING_BUDGET_SECONDS = 2.5
+# Saved product/order IDs must not leave the machine via Gemini synthetic mode.
+_GEMINI_BUSINESS_ID = re.compile(r"(?i)\b(?:[0-9a-f]{16}|[0-9a-f]{32})\b")
 _PRIVATE_HINTS = re.compile(
     r"(?i)(@|\b(?:phone|mobile|email|address|customer name|cnic|iban|card number|"
     r"transaction id|passport|deliver to|ship to|refund for|whatsapp number)\b|"
@@ -52,7 +58,7 @@ def parse_intent_json(text: object) -> list[str] | None:
     if (
         not isinstance(intents, list)
         or not intents
-        or len(intents) > 5
+        or len(intents) > len(_ALLOWED)
         or any(not isinstance(label, str) or label not in _ALLOWED for label in intents)
     ):
         return None
@@ -86,7 +92,7 @@ def classify_owner_request(message: str) -> tuple[list[str] | None, str]:
     if not settings.gemini_api_key or not settings.gemini_synthetic_demo or not settings.demo_mode:
         return None, "unconfigured"
     cleaned = _synthetic_text(message)
-    if cleaned is None:
+    if cleaned is None or _GEMINI_BUSINESS_ID.search(cleaned):
         return None, "blocked"
 
     schema = {
@@ -123,9 +129,9 @@ def classify_owner_request(message: str) -> tuple[list[str] | None, str]:
             "Content-Type": "application/json",
         },
     )
-    # Allow enough time for a live model reply while bounding both attempts.
-    # Routing above three seconds is surfaced by the coordinator, not hidden.
-    budget = settings.gemini_classify_timeout_seconds
+    # Both attempts share one routing budget. The configured timeout can be
+    # lower, but cannot silently extend UC-2's classification window.
+    budget = min(settings.gemini_classify_timeout_seconds, _ROUTING_BUDGET_SECONDS)
     deadline = time.monotonic() + budget
     for attempt in range(2):
         remaining = deadline - time.monotonic()

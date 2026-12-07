@@ -14,7 +14,7 @@ from bson import ObjectId
 
 from ..agents import customer_commerce, inventory_logistics
 from .event_types import (
-    DEMAND_SPIKE, FRAUD_FLAG, LOW_STOCK, ORDER_CANCELLED,
+    CUSTOMER_COMPLAINT, DEMAND_SPIKE, FRAUD_FLAG, LOW_STOCK, ORDER_CANCELLED,
     ORDER_CONFIRMED, RISK_HELD, STOCK_REPLENISHED,
 )
 from .outbox import save_event
@@ -34,7 +34,7 @@ SUBSCRIPTIONS: dict[str, dict[str, EventHandler]] = {
 # subscriber until UC-9 is implemented. Real order/stock subscribers are
 # read-only and never trigger messages, refunds, or stock changes.
 EVENT_TYPES = frozenset({
-    LOW_STOCK, DEMAND_SPIKE, FRAUD_FLAG, ORDER_CONFIRMED,
+    CUSTOMER_COMPLAINT, LOW_STOCK, DEMAND_SPIKE, FRAUD_FLAG, ORDER_CONFIRMED,
     ORDER_CANCELLED, RISK_HELD, STOCK_REPLENISHED,
 })
 

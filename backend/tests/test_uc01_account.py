@@ -6,9 +6,11 @@ from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 
 from bson import ObjectId
+from fastapi.testclient import TestClient
 from backend.app.application.services import account_service as account_service
 from backend.app.api.schemas.account import PasswordResetConfirm
 from backend.app.core.config import get_settings
+from backend.app.main import create_app
 
 
 def signup(client, email="owner@samplebrand.com", password="a-private-password-123"):
@@ -16,6 +18,49 @@ def signup(client, email="owner@samplebrand.com", password="a-private-password-1
         "name": "Brand Owner", "business_name": "Our Brand", "email": email,
         "password": password,
     })
+
+
+def test_owner_signup_login_and_recovery_require_durable_mongodb(demo, monkeypatch):
+    # The regular application otherwise silently falls back to a new in-memory
+    # Mongo fixture on every restart. Tests inject an isolated database.
+    monkeypatch.setenv("MONGODB_URI", "")
+    get_settings.cache_clear()
+    transient_app = TestClient(create_app())
+    responses = [
+        signup(transient_app),
+        transient_app.post("/api/account/login", json={
+            "email": "owner@samplebrand.com", "password": "a-private-password-123",
+        }),
+        transient_app.post("/api/account/password-reset/request", json={
+            "email": "owner@samplebrand.com",
+        }),
+        transient_app.post("/api/account/password-reset/confirm", json={
+            "email": "owner@samplebrand.com", "code": "X" * 43,
+            "password": "a-different-private-password-123",
+        }),
+    ]
+    assert all(response.status_code == 503 and "MONGODB_URI" in response.text
+               for response in responses), [(response.status_code, response.text) for response in responses]
+    # The explicitly injected test database is unaffected by the guard.
+    client, db, _, _ = demo
+    created = signup(client)
+    assert created.status_code == 201, created.text
+    assert db.owners.find_one({"email": "owner@samplebrand.com"}) is not None
+
+
+def test_owner_auth_rejects_unexpected_fields_and_unbounded_passwords(demo):
+    client, _, _, _ = demo
+    extra = client.post("/api/account/signup", json={
+        "name": "Brand Owner", "business_name": "Our Brand", "email": "owner@samplebrand.com",
+        "password": "a-private-password-123", "is_admin": True,
+    })
+    assert extra.status_code == 422
+    assert client.post("/api/account/login", json={
+        "email": "owner@samplebrand.com", "password": "a" * 129,
+    }).status_code == 422
+    assert client.post("/api/account/login", json={
+        "email": "owner@samplebrand.com", "password": "a-private-password-123", "role": "owner",
+    }).status_code == 422
 
 
 def test_owner_signup_login_logout_and_own_data(demo):
@@ -93,8 +138,11 @@ def test_owner_settings_save_profile_and_toggle_live_agents(demo):
     initial = client.get("/api/account/settings", headers=headers)
     assert initial.status_code == 200
     assert initial.json() == {
-        "business_profile": {"name": "Our Brand", "contact": "", "currency": "PKR", "language": "English"},
+        "business_profile": {"name": "Our Brand", "contact": "", "currency": "PKR", "language": "English", "delivery_options": ""},
         "agent_settings": {"customer_commerce": True, "inventory_logistics": True},
+        "thresholds": {"low_stock": 5, "high_risk_score": 50},
+        "approval_rules": {"review_all_orders": False},
+        "return_policy": {"return_days": 14},
     }
     saved = client.patch("/api/account/settings", headers=headers, json={
         "business_profile": {"name": "  Updated Brand  ", "contact": "  03001234567  ",
@@ -104,8 +152,11 @@ def test_owner_settings_save_profile_and_toggle_live_agents(demo):
     assert saved.status_code == 200, saved.text
     assert saved.json() == {
         "business_profile": {"name": "Updated Brand", "contact": "03001234567", "currency": "USD",
-                             "language": "Roman Urdu"},
+                             "language": "Roman Urdu", "delivery_options": ""},
         "agent_settings": {"customer_commerce": True, "inventory_logistics": False},
+        "thresholds": {"low_stock": 5, "high_risk_score": 50},
+        "approval_rules": {"review_all_orders": False},
+        "return_policy": {"return_days": 14},
     }
     assert client.get("/api/account/settings", headers=headers).json() == saved.json()
     assert client.get("/api/account/me", headers=headers).json()["business_name"] == "Updated Brand"

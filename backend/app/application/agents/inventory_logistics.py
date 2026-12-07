@@ -1,6 +1,8 @@
-"""Read-only UC-2 adapter for the future Supply Chain & Operations Agent."""
+"""Read-only specialist facts for Supply Chain & Operations proposals."""
 
 from __future__ import annotations
+
+import re
 
 from bson import ObjectId
 
@@ -12,10 +14,26 @@ LABEL = "Supply Chain & Operations"
 
 
 def handle(db, owner_id: str, intent: str, message: str) -> str:
-    if intent not in {"products", "stock"}:
+    if intent not in {"products", "stock", "shipping"}:
         raise ValueError(f"Unsupported Supply Chain request: {intent}")
     owner_key = ObjectId(owner_id) if ObjectId.is_valid(owner_id) else owner_id
     owner = db.owners.find_one({"_id": owner_key})
+    if intent == "shipping":
+        if not owner or owner.get("demo") is not False:
+            return "Shipment status: only a signed-in real owner can view saved orders."
+        matches = {order_id.upper() for order_id in re.findall(
+            r"(?<![A-Za-z0-9])[0-9a-fA-F]{16}(?![A-Za-z0-9])", message,
+        )}
+        if len(matches) != 1:
+            return "Shipment status: provide exactly one saved 16-character order ID."
+        try:
+            order = order_service.service_for_owner(owner).get_order(matches.pop())
+        except order_service.OrderError as error:
+            if error.status == 404:
+                return "Shipment status: saved order not found."
+            raise
+        return (f"Shipment status for order {order['id']}: {order['status']}; "
+                f"payment status {order['payment_status']}. No courier was booked.")
     if owner and owner.get("demo") is False:
         stored_mongo = db.products.count_documents({"owner_id": owner_id}, limit=1)
         if not (db.__class__.__module__.startswith("mongomock") and stored_mongo):
@@ -66,4 +84,15 @@ def on_order_change(event: dict) -> dict:
         "agent": CODE,
         "status": "observed",
         "note": "Order change recorded; stock was updated in the order ledger. No shipment or reorder was created.",
+    }
+
+
+def on_customer_complaint(event: dict) -> dict:
+    """Acknowledge shipment/stock complaints without claiming a courier fix."""
+    if event.get("event_type") != "customer.complaint":
+        raise ValueError("Unsupported complaint event")
+    return {
+        "agent": CODE,
+        "status": "owner_review_required",
+        "note": "Supply or delivery case flagged in the owner inbox. No shipment or customer message was executed.",
     }

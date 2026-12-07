@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAgentEvents } from '../../api/client.js';
+import { agentDisplayName } from './agentDisplayName.js';
 
 const EVENT_NAMES = {
   'order.confirmed': 'Order confirmed',
@@ -7,10 +8,13 @@ const EVENT_NAMES = {
   'stock.low': 'Low stock',
   'stock.replenished': 'Stock replenished',
   'risk.held': 'Order held for owner review',
+  'customer.message.answered': 'Customer question answered',
+  'customer.message.owner_review': 'Customer needs owner review',
 };
 
 function eventSummary(event) {
   const { order_id: orderId, product_id: productId, stock_quantity: quantity } = event.details || {};
+  if (event.event_type.startsWith('customer.message.')) return 'See the exact customer question and response in Customer inbox.';
   if (event.event_type.startsWith('stock.')) return `Product ${productId || 'unknown'}: ${quantity ?? '?'} remaining`;
   return `Order ${orderId || 'unknown'}`;
 }
@@ -39,11 +43,11 @@ export default function AgentActivityPage({ token }) {
 
   return (
     <div className="agent-activity" aria-live="polite">
-      <p>Committed orders and stock changes reach enabled agents automatically. This view refreshes every five seconds.</p>
+      <p>Customer &amp; Commerce decisions and committed orders are visible only in this owner workspace. This view refreshes every five seconds.</p>
       {error && <div className="notice" role="alert">{error}</div>}
       {activity.pending > 0 && <p role="status">{activity.pending} event(s) queued for retry. Orders remain saved.</p>}
       {loading ? <div className="loading">Loading activity…</div> : activity.events.length === 0 ? (
-        <p className="feature-empty">No real order or stock events yet. Confirm an order to see the agent flow.</p>
+        <p className="feature-empty">No customer-agent or order events yet. Ask a product question from a customer account to see the agent flow.</p>
       ) : (
         <ul className="agent-activity__list">
           {activity.events.map((event) => (
@@ -54,7 +58,7 @@ export default function AgentActivityPage({ token }) {
               </div>
               <p>{eventSummary(event)}</p>
               <small>Agents: {event.agent_responses.length > 0
-                ? event.agent_responses.map((response) => response.agent).join(', ')
+                ? event.agent_responses.map((response) => agentDisplayName(response.agent)).join(', ')
                 : event.skipped_agents?.length > 0 ? 'Skipped because disabled'
                 : event.target_agents.length > 0 ? 'Awaiting delivery' : 'No active subscriber yet'}
               </small>

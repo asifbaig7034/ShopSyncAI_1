@@ -170,3 +170,52 @@ def test_whatsapp_rejects_mismatched_phone_and_cors_allows_delete(demo, monkeypa
     })
     assert preflight.status_code == 200
     assert "DELETE" in preflight.headers.get("access-control-allow-methods", "")
+
+
+def test_whatsapp_connection_changes_appear_in_redacted_owner_settings_history(demo, monkeypatch):
+    client, db, _, _ = demo
+    headers, owner_id = _real_owner(client)
+    _enable_key(monkeypatch)
+    url = "/api/account/settings/audit"
+    assert client.get(url, headers=headers).json()["items"] == []
+
+    _use_meta(monkeypatch, lambda _request: httpx.Response(403, json={
+        "error": {"message": TOKEN},
+    }))
+    payload = {"waba_id": WABA, "phone_number_id": PHONE, "access_token": TOKEN}
+    assert client.post(f"{ENDPOINT}/connect", headers=headers, json=payload).status_code == 400
+    assert client.get(url, headers=headers).json()["items"] == []
+
+    _use_meta(monkeypatch, lambda _request: httpx.Response(200, json={
+        "data": [{"id": PHONE}],
+    }))
+    assert client.post(f"{ENDPOINT}/connect", headers=headers, json=payload).status_code == 200
+    assert client.post(f"{ENDPOINT}/verify", headers=headers).status_code == 200
+    _use_meta(monkeypatch, lambda _request: httpx.Response(403, json={
+        "error": {"message": TOKEN},
+    }))
+    assert client.post(f"{ENDPOINT}/verify", headers=headers).json()["status"] == "needs_attention"
+    # Another failed recheck does not duplicate the state-transition event.
+    assert client.post(f"{ENDPOINT}/verify", headers=headers).json()["status"] == "needs_attention"
+    _use_meta(monkeypatch, lambda _request: httpx.Response(200, json={
+        "data": [{"id": PHONE}],
+    }))
+    assert client.post(f"{ENDPOINT}/verify", headers=headers).json()["status"] == "meta_read_verified"
+    assert client.delete(ENDPOINT, headers=headers).json()["status"] == "not_connected"
+    assert client.delete(ENDPOINT, headers=headers).json()["status"] == "not_connected"
+
+    entries = client.get(url, headers=headers).json()["items"]
+    assert [entry["changes"] for entry in entries] == [
+        ["integrations.whatsapp.disconnected"],
+        ["integrations.whatsapp.verified"],
+        ["integrations.whatsapp.needs_attention"],
+        ["integrations.whatsapp.verified"],
+        ["integrations.whatsapp.connected"],
+    ]
+    assert all(set(entry) == {"id", "created_at", "changes"} for entry in entries)
+    recorded = str(db.owners.find_one({"singleton_key": "primary_owner",
+                                      "role": "owner"})["settings_audit"])
+    assert not db.owners.find_one({"demo": True}).get("settings_audit")
+    for private in (TOKEN, WABA, PHONE, "+92", "token_ciphertext"):
+        assert private not in str(entries) and private not in recorded
+    assert client.get(url, headers={"Authorization": "Bearer invalid"}).status_code == 401

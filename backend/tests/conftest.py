@@ -23,6 +23,8 @@ def demo(monkeypatch, tmp_path):
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("GEMINI_SYNTHETIC_DEMO", "false")
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
     get_settings.cache_clear()
     db = mongomock.MongoClient()["shopsync_uc2_tests"]
     ensure_indexes(db)

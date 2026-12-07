@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/owner/demo-events", tags=["UC-2: Demo Agent Even
 def demonstrate_low_stock(request: Request, owner: dict = Depends(require_owner)) -> dict:
     """Record a repeatable synthetic event; do not change product/order data."""
     if not owner.get("agent_settings", {}).get("inventory_logistics", False):
-        raise HTTPException(status_code=409, detail="Enable the Inventory & Logistics demo agent first.")
+        raise HTTPException(status_code=409, detail="Enable the Supply Chain & Operations demo agent first.")
     db = database_for_request(request)
     owner_id = str(owner["_id"])
     product = db.products.find_one({"owner_id": owner_id, "demo": True})

@@ -1,0 +1,738 @@
+[
+  {
+    "inputs": {
+      "message": "Show bag under PKR 1000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1000 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۰۰۰ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show bag under PKR 900",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 90000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 900 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 90000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۹۰۰ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 90000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show bag under PKR 899",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 89900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 899 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 89900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۸۹۹ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 89900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show bag under PKR 1750",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 175000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1750 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 175000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۷۵۰ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 175000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show bag under PKR 2000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 200000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 2000 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 200000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۲۰۰۰ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 200000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show bag under PKR 500",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 50000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "zero_stock"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 500 hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 50000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "zero_stock"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۵۰۰ روپے ہے، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 50000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "zero_stock"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show shirt under PKR 650",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 650 hai, shirt dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۶۵۰ روپے ہے، شرٹ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show shirt under PKR 649",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 64900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 649 hai, shirt dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 64900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۶۴۹ روپے ہے، شرٹ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 64900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show shirt under PKR 1000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1000 hai, shirt dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۰۰۰ روپے ہے، شرٹ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "normal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show mug under PKR 400",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 40000,
+      "expected_names": [
+        "Mug"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 400 hai, mug dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 40000,
+      "expected_names": [
+        "Mug"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۴۰۰ روپے ہے، مگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 40000,
+      "expected_names": [
+        "Mug"
+      ],
+      "expected_mode": "suggest",
+      "category": "exact_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show mug under PKR 399",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 39900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 399 hai, mug dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 39900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۳۹۹ روپے ہے، مگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 39900,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "under_price"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show products under PKR 1000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt",
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1000 hai, products dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt",
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۰۰۰ روپے ہے، مصنوعات دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt",
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show products under PKR 650",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 650 hai, products dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۶۵۰ روپے ہے، مصنوعات دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 65000,
+      "expected_names": [
+        "Mug",
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "multiple_products"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show products under PKR 300",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 30000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 300 hai, products dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 30000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۳۰۰ روپے ہے، مصنوعات دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 30000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show toy under PKR 1000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1000 hai, toy dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۰۰۰ روپے ہے، کھلونا دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "inactive_product"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show shoe under PKR 1000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "unknown_category"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget 1000 hai, shoe dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "unknown_category"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ ۱۰۰۰ روپے ہے، جوتے دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [],
+      "expected_mode": "suggest",
+      "category": "unknown_category"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Please recommend a product in my budget",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": null,
+      "expected_names": [],
+      "expected_mode": "ask_amount",
+      "category": "missing_amount"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Mera budget hai, bag dikhao",
+      "language": "roman_ur"
+    },
+    "outputs": {
+      "expected_budget_cents": null,
+      "expected_names": [],
+      "expected_mode": "ask_amount",
+      "category": "missing_amount"
+    }
+  },
+  {
+    "inputs": {
+      "message": "میرا بجٹ بتائیں، بیگ دکھائیں",
+      "language": "ur"
+    },
+    "outputs": {
+      "expected_budget_cents": null,
+      "expected_names": [],
+      "expected_mode": "ask_amount",
+      "category": "missing_amount"
+    }
+  },
+  {
+    "inputs": {
+      "message": "2 bags under PKR 1,000",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 100000,
+      "expected_names": [
+        "Hand Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "quantity_disambiguation"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Find a bag within PKR 1,750.00",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 175000,
+      "expected_names": [
+        "Hand Bag",
+        "Fancy Bag"
+      ],
+      "expected_mode": "suggest",
+      "category": "decimal"
+    }
+  },
+  {
+    "inputs": {
+      "message": "My budget is zero for a bag",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": null,
+      "expected_names": [],
+      "expected_mode": "ask_amount",
+      "category": "non_numeric"
+    }
+  },
+  {
+    "inputs": {
+      "message": "Show shirt under 650.50",
+      "language": "en"
+    },
+    "outputs": {
+      "expected_budget_cents": 65050,
+      "expected_names": [
+        "Cotton Shirt"
+      ],
+      "expected_mode": "suggest",
+      "category": "decimal"
+    }
+  }
+]

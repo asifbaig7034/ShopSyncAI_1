@@ -1,0 +1,1850 @@
+{
+  "scope": "local customer budget functions with synthetic catalogue only",
+  "total": 55,
+  "passed": 55,
+  "exact_match_rate": 1.0,
+  "by_category": {
+    "decimal": {
+      "total": 2,
+      "passed": 2
+    },
+    "exact_price": {
+      "total": 12,
+      "passed": 12
+    },
+    "inactive_product": {
+      "total": 6,
+      "passed": 6
+    },
+    "missing_amount": {
+      "total": 3,
+      "passed": 3
+    },
+    "multiple_products": {
+      "total": 6,
+      "passed": 6
+    },
+    "non_numeric": {
+      "total": 1,
+      "passed": 1
+    },
+    "normal": {
+      "total": 9,
+      "passed": 9
+    },
+    "quantity_disambiguation": {
+      "total": 1,
+      "passed": 1
+    },
+    "under_price": {
+      "total": 9,
+      "passed": 9
+    },
+    "unknown_category": {
+      "total": 3,
+      "passed": 3
+    },
+    "zero_stock": {
+      "total": 3,
+      "passed": 3
+    }
+  },
+  "rows": [
+    {
+      "inputs": {
+        "message": "Show bag under PKR 1000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,000.00: \nHand Bag — Price: PKR 900.00. Available stock: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1000 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 1,000.00 tak stock mein ye options hain: \nHand Bag — Qeemat: PKR 900.00. Stock mein: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۰۰۰ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 1,000.00 تک دستیاب اشیا: \nHand Bag — قیمت: PKR 900.00۔ دستیاب اسٹاک: 2۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show bag under PKR 900",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 90000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 90000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "In-stock options within PKR 900.00: \nHand Bag — Price: PKR 900.00. Available stock: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 900 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 90000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 90000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 900.00 tak stock mein ye options hain: \nHand Bag — Qeemat: PKR 900.00. Stock mein: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۹۰۰ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 90000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 90000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 900.00 تک دستیاب اشیا: \nHand Bag — قیمت: PKR 900.00۔ دستیاب اسٹاک: 2۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show bag under PKR 899",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 89900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 89900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 899 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 89900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 89900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۸۹۹ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 89900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 89900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show bag under PKR 1750",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 175000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 175000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,750.00: \nHand Bag — Price: PKR 900.00. Available stock: 2.\nFancy Bag — Price: PKR 1,750.00. Available stock: 5."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1750 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 175000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 175000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "PKR 1,750.00 tak stock mein ye options hain: \nHand Bag — Qeemat: PKR 900.00. Stock mein: 2.\nFancy Bag — Qeemat: PKR 1,750.00. Stock mein: 5."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۷۵۰ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 175000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 175000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "PKR 1,750.00 تک دستیاب اشیا: \nHand Bag — قیمت: PKR 900.00۔ دستیاب اسٹاک: 2۔\nFancy Bag — قیمت: PKR 1,750.00۔ دستیاب اسٹاک: 5۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show bag under PKR 2000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 200000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 200000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "In-stock options within PKR 2,000.00: \nHand Bag — Price: PKR 900.00. Available stock: 2.\nFancy Bag — Price: PKR 1,750.00. Available stock: 5."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 2000 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 200000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 200000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "PKR 2,000.00 tak stock mein ye options hain: \nHand Bag — Qeemat: PKR 900.00. Stock mein: 2.\nFancy Bag — Qeemat: PKR 1,750.00. Stock mein: 5."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۲۰۰۰ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 200000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 200000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "PKR 2,000.00 تک دستیاب اشیا: \nHand Bag — قیمت: PKR 900.00۔ دستیاب اسٹاک: 2۔\nFancy Bag — قیمت: PKR 1,750.00۔ دستیاب اسٹاک: 5۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show bag under PKR 500",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 50000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "zero_stock"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 50000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 500 hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 50000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "zero_stock"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 50000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۵۰۰ روپے ہے، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 50000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "zero_stock"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 50000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show shirt under PKR 650",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "In-stock options within PKR 650.00: \nCotton Shirt — Price: PKR 650.00. Available stock: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 650 hai, shirt dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 650.00 tak stock mein ye options hain: \nCotton Shirt — Qeemat: PKR 650.00. Stock mein: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۶۵۰ روپے ہے، شرٹ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 650.00 تک دستیاب اشیا: \nCotton Shirt — قیمت: PKR 650.00۔ دستیاب اسٹاک: 8۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show shirt under PKR 649",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 64900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 64900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 649 hai, shirt dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 64900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 64900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۶۴۹ روپے ہے، شرٹ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 64900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 64900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show shirt under PKR 1000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,000.00: \nCotton Shirt — Price: PKR 650.00. Available stock: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1000 hai, shirt dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 1,000.00 tak stock mein ye options hain: \nCotton Shirt — Qeemat: PKR 650.00. Stock mein: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۰۰۰ روپے ہے، شرٹ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "normal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 1,000.00 تک دستیاب اشیا: \nCotton Shirt — قیمت: PKR 650.00۔ دستیاب اسٹاک: 8۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show mug under PKR 400",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 40000,
+        "expected_names": [
+          "Mug"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 40000,
+        "mode": "suggest",
+        "names": [
+          "Mug"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          }
+        ],
+        "answer": "In-stock options within PKR 400.00: \nMug — Price: PKR 400.00. Available stock: 3."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 400 hai, mug dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 40000,
+        "expected_names": [
+          "Mug"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 40000,
+        "mode": "suggest",
+        "names": [
+          "Mug"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          }
+        ],
+        "answer": "PKR 400.00 tak stock mein ye options hain: \nMug — Qeemat: PKR 400.00. Stock mein: 3."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۴۰۰ روپے ہے، مگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 40000,
+        "expected_names": [
+          "Mug"
+        ],
+        "expected_mode": "suggest",
+        "category": "exact_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 40000,
+        "mode": "suggest",
+        "names": [
+          "Mug"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          }
+        ],
+        "answer": "PKR 400.00 تک دستیاب اشیا: \nMug — قیمت: PKR 400.00۔ دستیاب اسٹاک: 3۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show mug under PKR 399",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 39900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 39900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 399 hai, mug dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 39900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 39900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۳۹۹ روپے ہے، مگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 39900,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "under_price"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 39900,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show products under PKR 1000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          },
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,000.00: \nMug — Price: PKR 400.00. Available stock: 3.\nCotton Shirt — Price: PKR 650.00. Available stock: 8.\nHand Bag — Price: PKR 900.00. Available stock: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1000 hai, products dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          },
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 1,000.00 tak stock mein ye options hain: \nMug — Qeemat: PKR 400.00. Stock mein: 3.\nCotton Shirt — Qeemat: PKR 650.00. Stock mein: 8.\nHand Bag — Qeemat: PKR 900.00. Stock mein: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۰۰۰ روپے ہے، مصنوعات دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt",
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          },
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "PKR 1,000.00 تک دستیاب اشیا: \nMug — قیمت: PKR 400.00۔ دستیاب اسٹاک: 3۔\nCotton Shirt — قیمت: PKR 650.00۔ دستیاب اسٹاک: 8۔\nHand Bag — قیمت: PKR 900.00۔ دستیاب اسٹاک: 2۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show products under PKR 650",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "In-stock options within PKR 650.00: \nMug — Price: PKR 400.00. Available stock: 3.\nCotton Shirt — Price: PKR 650.00. Available stock: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 650 hai, products dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 650.00 tak stock mein ye options hain: \nMug — Qeemat: PKR 400.00. Stock mein: 3.\nCotton Shirt — Qeemat: PKR 650.00. Stock mein: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۶۵۰ روپے ہے، مصنوعات دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 65000,
+        "expected_names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "multiple_products"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65000,
+        "mode": "suggest",
+        "names": [
+          "Mug",
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Mug",
+            "price_cents": 40000
+          },
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "PKR 650.00 تک دستیاب اشیا: \nMug — قیمت: PKR 400.00۔ دستیاب اسٹاک: 3۔\nCotton Shirt — قیمت: PKR 650.00۔ دستیاب اسٹاک: 8۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show products under PKR 300",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 30000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 30000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 300 hai, products dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 30000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 30000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۳۰۰ روپے ہے، مصنوعات دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 30000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 30000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show toy under PKR 1000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1000 hai, toy dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۰۰۰ روپے ہے، کھلونا دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "inactive_product"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show shoe under PKR 1000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "unknown_category"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "No in-stock product matches that budget right now. Please try another budget or product."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget 1000 hai, shoe dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "unknown_category"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "Is budget mein filhal koi matching product stock mein nahi hai. Dosra budget ya product bata dein."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ ۱۰۰۰ روپے ہے، جوتے دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [],
+        "expected_mode": "suggest",
+        "category": "unknown_category"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [],
+        "items": [],
+        "answer": "اس بجٹ میں فی الحال کوئی متعلقہ مصنوعات اسٹاک میں نہیں۔ دوسرا بجٹ یا چیز بتائیں۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Please recommend a product in my budget",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": null,
+        "expected_names": [],
+        "expected_mode": "ask_amount",
+        "category": "missing_amount"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": null,
+        "mode": "ask_amount",
+        "names": [],
+        "items": [],
+        "answer": "Tell me your budget in PKR and what kind of product you want; I'll check the available catalogue."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Mera budget hai, bag dikhao",
+        "language": "roman_ur"
+      },
+      "expected": {
+        "expected_budget_cents": null,
+        "expected_names": [],
+        "expected_mode": "ask_amount",
+        "category": "missing_amount"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": null,
+        "mode": "ask_amount",
+        "names": [],
+        "items": [],
+        "answer": "Apna budget PKR mein aur kis qisam ka product chahiye bata dein; available cheezen check karta hoon."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا بجٹ بتائیں، بیگ دکھائیں",
+        "language": "ur"
+      },
+      "expected": {
+        "expected_budget_cents": null,
+        "expected_names": [],
+        "expected_mode": "ask_amount",
+        "category": "missing_amount"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": null,
+        "mode": "ask_amount",
+        "names": [],
+        "items": [],
+        "answer": "اپنا بجٹ پاکستانی روپے میں اور مطلوبہ مصنوعات بتائیں؛ میں دستیاب اشیا چیک کروں گا۔"
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "2 bags under PKR 1,000",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 100000,
+        "expected_names": [
+          "Hand Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "quantity_disambiguation"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 100000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,000.00: \nHand Bag — Price: PKR 900.00. Available stock: 2."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Find a bag within PKR 1,750.00",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 175000,
+        "expected_names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "expected_mode": "suggest",
+        "category": "decimal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 175000,
+        "mode": "suggest",
+        "names": [
+          "Hand Bag",
+          "Fancy Bag"
+        ],
+        "items": [
+          {
+            "name": "Hand Bag",
+            "price_cents": 90000
+          },
+          {
+            "name": "Fancy Bag",
+            "price_cents": 175000
+          }
+        ],
+        "answer": "In-stock options within PKR 1,750.00: \nHand Bag — Price: PKR 900.00. Available stock: 2.\nFancy Bag — Price: PKR 1,750.00. Available stock: 5."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "My budget is zero for a bag",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": null,
+        "expected_names": [],
+        "expected_mode": "ask_amount",
+        "category": "non_numeric"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": null,
+        "mode": "ask_amount",
+        "names": [],
+        "items": [],
+        "answer": "Tell me your budget in PKR and what kind of product you want; I'll check the available catalogue."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Show shirt under 650.50",
+        "language": "en"
+      },
+      "expected": {
+        "expected_budget_cents": 65050,
+        "expected_names": [
+          "Cotton Shirt"
+        ],
+        "expected_mode": "suggest",
+        "category": "decimal"
+      },
+      "actual": {
+        "budget_request": true,
+        "budget_cents": 65050,
+        "mode": "suggest",
+        "names": [
+          "Cotton Shirt"
+        ],
+        "items": [
+          {
+            "name": "Cotton Shirt",
+            "price_cents": 65000
+          }
+        ],
+        "answer": "In-stock options within PKR 650.50: \nCotton Shirt — Price: PKR 650.00. Available stock: 8."
+      },
+      "checks": {
+        "budget_correct": true,
+        "recommendation_correct": true,
+        "fixture_catalogue_consistency": true
+      },
+      "passed": true
+    }
+  ]
+}

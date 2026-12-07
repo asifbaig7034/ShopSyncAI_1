@@ -1,0 +1,295 @@
+{
+  "scope": "demo conversation service with mocked LLM, blocked network and fresh mongomock",
+  "total": 12,
+  "passed": 12,
+  "rows": [
+    {
+      "inputs": {
+        "message": "Hello!"
+      },
+      "outputs": {
+        "language": "en",
+        "mode": "bot",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "en",
+        "mode": "bot",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "salam"
+      },
+      "outputs": {
+        "language": "roman_ur",
+        "mode": "bot",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "roman_ur",
+        "mode": "bot",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "سلام"
+      },
+      "outputs": {
+        "language": "ur",
+        "mode": "bot",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "ur",
+        "mode": "bot",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Can a manager respond?"
+      },
+      "outputs": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "owner se baat karao"
+      },
+      "outputs": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "مالک سے رابطہ کرنا ہے"
+      },
+      "outputs": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": false
+      },
+      "actual": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": false,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "Wrong size delivered"
+      },
+      "outputs": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "galat item bheja hai"
+      },
+      "outputs": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "غلط چیز ملی ہے"
+      },
+      "outputs": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "My package has not arrived"
+      },
+      "outputs": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "en",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "mera parcel abhi tak nahi pohncha"
+      },
+      "outputs": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "roman_ur",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    },
+    {
+      "inputs": {
+        "message": "میرا پارسل ابھی تک نہیں پہنچا"
+      },
+      "outputs": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": true
+      },
+      "actual": {
+        "language": "ur",
+        "mode": "human",
+        "complaint_recorded": true,
+        "customer_message_saved": true,
+        "owner_inbox_visible": true
+      },
+      "checks": {
+        "language": true,
+        "mode": true,
+        "complaint": true,
+        "inbox": true
+      },
+      "passed": true
+    }
+  ]
+}

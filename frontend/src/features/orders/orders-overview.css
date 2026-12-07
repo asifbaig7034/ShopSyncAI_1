@@ -1,0 +1,35 @@
+.orders-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.orders-overview > div,
+.orders-activity__card {
+  border: 1px solid #deebe2;
+  border-radius: 11px;
+  background: #fbfdfb;
+  padding: 15px;
+  min-width: 0;
+}
+
+.orders-overview > div { display: grid; align-content: start; gap: 7px; }
+.orders-overview span { color: #547464; font-size: 12px; }
+.orders-overview strong { color: #214e39; font-size: 22px; overflow-wrap: anywhere; }
+.orders-overview small { color: #698075; font-size: 11px; }
+.orders-activity__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.orders-activity__card h4 { margin: 0 0 9px; color: #244832; font-size: 14px; }
+.orders-activity__card p { margin: 0; font-size: 12px; line-height: 1.5; color: #5b7468; }
+.orders-activity__card ul { display: grid; gap: 8px; list-style: none; padding: 0; margin: 12px 0 0; max-height: 320px; overflow-y: auto; }
+.orders-activity__card li { display: grid; gap: 4px; padding: 10px; border: 1px solid #e3ece5; border-radius: 8px; background: #fff; overflow-wrap: anywhere; }
+.orders-activity__card li strong { font-size: 12px; color: #275441; }
+.orders-activity__card li span { white-space: pre-wrap; font-size: 12px; color: #456453; }
+.orders-activity__card li small { font-size: 11px; color: #668172; }
+
+@media (max-width: 850px) {
+  .orders-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .orders-activity__columns { grid-template-columns: 1fr; }
+}
