@@ -7,6 +7,7 @@ import {
   getWhapiStatus, getWhapiWebhookStatus, verifyWhapi,
 } from '../../api/client.js';
 import StaffManagement from '../staff/StaffManagement.jsx';
+import ServiceConnections from './ServiceConnections.jsx';
 import { AGENT_DISPLAY_NAMES } from '../assistant/agentDisplayName.js';
 
 const AGENTS = [
@@ -24,7 +25,7 @@ const AUDIT_FIELDS = {
   'agent_settings.inventory_logistics': `${AGENT_DISPLAY_NAMES.inventory_logistics} agent`,
   'thresholds.low_stock': 'Low-stock threshold',
   'thresholds.high_risk_score': 'High-risk score threshold',
-  'approval_rules.review_all_orders': 'Legacy order review preference (inactive)',
+  'approval_rules.review_all_orders': 'Review every order before booking',
   'return_policy.return_days': 'Return request window',
   'integrations.whatsapp.connected': 'WhatsApp connection saved',
   'integrations.whatsapp.verified': 'WhatsApp access rechecked',
@@ -42,6 +43,7 @@ function policyFromSettings(settings) {
     lowStock: String(settings.thresholds?.low_stock ?? 5),
     highRiskScore: String(settings.thresholds?.high_risk_score ?? 50),
     returnDays: String(settings.return_policy?.return_days ?? 14),
+    reviewAllOrders: !!settings.approval_rules?.review_all_orders,
   };
 }
 
@@ -258,7 +260,8 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
     if (lowStock !== Number(savedPolicy.lowStock)) thresholds.low_stock = lowStock;
     if (highRiskScore !== Number(savedPolicy.highRiskScore)) thresholds.high_risk_score = highRiskScore;
     const returnPolicy = returnDays !== Number(savedPolicy.returnDays) ? { return_days: returnDays } : null;
-    if (!Object.keys(thresholds).length && !returnPolicy) {
+    const approvalRules = policy.reviewAllOrders !== savedPolicy.reviewAllOrders ? { review_all_orders: policy.reviewAllOrders } : null;
+    if (!Object.keys(thresholds).length && !returnPolicy && !approvalRules) {
       setSuccess('Order and stock rules are already up to date.');
       return;
     }
@@ -267,6 +270,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
       const settings = await updateOwnerSettings(token, {
         ...(Object.keys(thresholds).length ? { thresholds } : {}),
         ...(returnPolicy ? { return_policy: returnPolicy } : {}),
+        ...(approvalRules ? { approval_rules: approvalRules } : {}),
       });
       const saved = policyFromSettings(settings);
       setPolicy(saved);
@@ -505,6 +509,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
 
       <form className="settings-section settings-fields" onSubmit={savePolicy}>
         <h3>Order and stock rules</h3>
+        <label className="settings-agent"><span><strong>Review every order before booking</strong><small>Hold confirmed requests for your approval before reducing stock or recording a sale.</small></span><input type="checkbox" checked={policy.reviewAllOrders} onChange={(event) => setPolicy({ ...policy, reviewAllOrders: event.target.checked })} disabled={controlBusy} /></label>
         <p className="settings-help">Orders with a fraud score above the high-risk threshold wait for owner approval. Orders at or below it confirm after the customer or owner confirms the details. Return and refund requests still need your decision.</p>
         <div className="settings-field-row">
           <div>
@@ -523,6 +528,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
       </form>
 
       <StaffManagement token={token} />
+      <ServiceConnections token={token} onChanged={() => setAuditReload((value) => value + 1)} />
 
       <section className="settings-section" aria-labelledby="settings-audit-title">
         <h3 id="settings-audit-title">Settings history</h3>

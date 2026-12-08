@@ -185,17 +185,18 @@ export default function ConversationsPage({ token }) {
     });
   }
 
-  function eraseCustomer() {
+  function eraseCustomer(allRecords = false) {
+    allRecords = allRecords === true;
     const target = conversation?.id === selectedIdRef.current ? conversation : null;
     if (!target || busyRef.current) return;
-    if (!window.confirm('Permanently erase this customer’s local conversation, profile, messages and complaints? This cannot undo WhatsApp messages already delivered, and does not delete orders or payment records. Queued or sending WhatsApp replies must finish first.')) return;
+    if (!window.confirm(allRecords ? 'Remove this customer’s local account, sessions, messages and contact details from closed orders? Stock and financial records remain anonymous. Resolve active orders and queued messages first. This cannot remove messages already delivered by external providers.' : 'Permanently erase this customer’s local conversation, profile, messages and complaints? Orders and the account remain. Queued or sending WhatsApp replies must finish first.')) return;
     perform(async () => {
       try {
-        await eraseCustomerConversation(token, target.id);
+        await eraseCustomerConversation(token, target.id, false, allRecords ? 'all_local' : 'conversation');
       } catch (cause) {
         if (cause.status !== 409 || !cause.message.toLowerCase().includes('uncertain delivery')) throw cause;
         if (!window.confirm('A WhatsApp reply has an uncertain delivery outcome. The provider may already have delivered it. Erase local data anyway? This cannot unsend the reply.')) return;
-        await eraseCustomerConversation(token, target.id, true);
+        await eraseCustomerConversation(token, target.id, true, allRecords ? 'all_local' : 'conversation');
       }
       if (selectedIdRef.current === target.id) focusConversation('');
       setItems((previous) => previous.filter((item) => item.id !== target.id));
@@ -244,6 +245,7 @@ export default function ConversationsPage({ token }) {
           {activeConversation.channel === 'storefront' && <div className="feature-note">{activeConversation.mode === 'human' ? 'Owner review is active. Reply to the customer below; resume the agent once the latest question is answered.' : 'ShopSync AI answered this customer. You can read the exact question here, or select Review as owner to take over and reply.'}</div>}
           {activeConversation.handover_reason && activeConversation.mode === 'human' && <div className="feature-note">{activeConversation.handover_reason}</div>}
           {complaints.filter((complaint) => complaint.conversation_id === activeConversation.id).map((complaint) => <div className="feature-note" role="status" key={complaint.id}>{!complaintNeedsReview(complaint) ? 'Owner reply saved for this complaint. Review the conversation below.' : complaint.status === 'routed' ? `Complaint routed to ${complaint.assigned_agent === 'inventory_logistics' ? 'Supply Chain & Operations' : 'Customer & Commerce'}. Owner follow-up is still needed.` : complaint.status === 'pending_dispatch' ? 'Complaint routing pending. Owner follow-up is needed.' : 'Complaint needs owner follow-up.'}</div>)}
+          <button type="button" className="button button--danger" disabled={busy} onClick={() => eraseCustomer(true)}>Remove customer account and closed-order contact data</button>
           {activeConversation.llm_attention && <div className="feature-note" role="status">Customer intent model is unavailable for this conversation. Review the latest reply; uncertain questions are routed to the owner.</div>}
           {deliveryAttention && <div className="feature-error" role="status">WhatsApp reply {deliveryAttention.status || 'failed'}: {attentionReason(deliveryAttention.reason)}</div>}
           {!deliveryAttention && lastOutboundStatus === 'uncertain' && <div className="feature-error" role="status">A WhatsApp reply has an uncertain delivery outcome. Check the customer’s phone before sending it again; the provider may already have delivered it.</div>}

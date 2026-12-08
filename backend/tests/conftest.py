@@ -19,6 +19,7 @@ def demo(monkeypatch, tmp_path):
     # Never let an integration test create or read a developer's real order
     # ledger from the configured .env or the repository's data/ directory.
     monkeypatch.setenv("SHOPSYNC_DB", str(tmp_path / "orders.sqlite3"))
+    monkeypatch.setenv("MONGODB_URI", "")
     # Override any real .env value: tests must never make paid or unpaid API calls.
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "")

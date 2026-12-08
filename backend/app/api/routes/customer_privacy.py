@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ...application.services.customer_privacy import (
     CustomerDataBusy, CustomerDataNotFound, erase_customer_data,
 )
+from ...application.services.customer_records import erase_all_customer_records
 from ...core.security import require_real_owner
 from ...infrastructure.db.mongo import database_for_request
 
@@ -19,6 +20,7 @@ router = APIRouter(tags=["UC-3: Customer Privacy"])
 
 class EraseCustomerRequest(BaseModel):
     confirmation: Literal["ERASE"]
+    scope: Literal["conversation", "all_local"] = "conversation"
     acknowledge_uncertain_delivery: bool = False
 
 
@@ -26,7 +28,8 @@ class EraseCustomerRequest(BaseModel):
 def erase_customer_conversation(conversation_id: str, payload: EraseCustomerRequest,
                                 request: Request, owner: dict = Depends(require_real_owner)) -> dict:
     try:
-        return erase_customer_data(
+        operation = erase_all_customer_records if payload.scope == "all_local" else erase_customer_data
+        return operation(
             database_for_request(request), owner, conversation_id,
             acknowledge_uncertain_delivery=payload.acknowledge_uncertain_delivery,
         )

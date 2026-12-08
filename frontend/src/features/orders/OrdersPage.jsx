@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addOrderProduct, addProductStock, deleteOrderProduct, editOrderDraft, getLocalDemoStatus, getOrderAudit, getOrderFinance, getOrderNotifications, getOrderProducts, getOrders, getSafepaySandboxStatus, reconcileSafepaySandboxCheckout, sendOrderAction, simulateSandboxPayment, startSafepaySandboxCheckout } from '../../api/client.js';
 import ProductMediaEditor from './ProductMediaEditor.jsx';
+import ManualOrderForm from './ManualOrderForm.jsx';
 import { productMediaLabel, uploadSelectedMedia, validateProductMedia } from './productMedia.js';
 import './product-media.css';
 import './orders-overview.css';
@@ -247,8 +248,8 @@ export default function OrdersPage({ token }) {
     if (action === 'ship' && !window.confirm('Mark this order as shipped?')) return;
     if (action === 'approve-risk' || action === 'reject-risk') {
       route = `/api/orders/${encodeURIComponent(order.id)}/risk-decision`;
-      payload = { approve: action === 'approve-risk', reason: window.prompt('Decision note (optional):', '') };
-      if (payload.reason === null) return;
+      payload = { approve: action === 'approve-risk', reason: window.prompt(action === 'reject-risk' ? 'Reason for rejecting this order (required):' : 'Decision note (optional):', '') };
+      if (payload.reason === null || (action === 'reject-risk' && !payload.reason.trim())) return;
     }
     if (action === 'return' || action === 'refund') {
       const reason = window.prompt('Customer reason for the request:', '');
@@ -315,7 +316,7 @@ export default function OrdersPage({ token }) {
     const add = (key, label) => buttons.push(<button className="button button--quiet" type="button" key={key} disabled={busy} onClick={() => orderAction(key, order)}>{label}</button>);
     const safepayCheckoutNeedsResolution = order.payment_method === 'SAFEPAY_SANDBOX' && ['PENDING', 'REVIEW'].includes(order.safepay_checkout?.status);
     if (order.status === 'DRAFT' && order.channel === 'owner') { add('edit', 'Edit draft'); add('confirm', 'Confirm'); }
-    if (order.status === 'RISK_HOLD') { add('approve-risk', 'Approve risk'); add('reject-risk', 'Reject risk'); }
+    if (order.status === 'RISK_HOLD') { add('approve-risk', 'Approve order'); add('reject-risk', 'Reject order'); }
     if (['DRAFT', 'RISK_HOLD', 'CONFIRMED'].includes(order.status) && !safepayCheckoutNeedsResolution) add('cancel', 'Cancel');
     if (order.status === 'CONFIRMED' && (
       (order.payment_method !== 'SANDBOX_CARD' && order.payment_method !== 'SAFEPAY_SANDBOX')
@@ -347,12 +348,13 @@ export default function OrdersPage({ token }) {
     <div className="feature-tools"><p>New orders with fraud scores at or below the threshold confirm after the customer or owner confirms details. Scores above it wait for your decision; return and refund requests also need review.{sandboxEnabled && <> Local test payments are simulated here and never contact a provider.</>}{safepayReady && <> Safepay TEST MODE uses the external test checkout; only its verified webhook updates payment status.</>}</p><button type="button" className="button button--quiet" disabled={busy} onClick={() => perform(() => refresh(), 'Orders updated.')}>Refresh</button></div>
     <section className="orders-overview" aria-label="Order summary">
       <div><span>Orders</span><strong>{orders.length}</strong></div>
-      <div><span>Risk holds</span><strong>{orders.filter((order) => order.status === 'RISK_HOLD').length}</strong></div>
+      <div><span>Awaiting review</span><strong>{orders.filter((order) => order.status === 'RISK_HOLD').length}</strong></div>
       <div><span>Open returns</span><strong>{orders.filter((order) => ['PENDING', 'APPROVED_AWAITING_RECEIPT'].includes(order.return_request?.status)).length}</strong></div>
       <div><span>Booked net sales</span><strong>{finance ? asMoney(finance.booked_net_cents) : '—'}</strong><small>Ledger bookings, not collected payments</small></div>
     </section>
     <div className={safepayReadiness === 'ready' ? 'feature-success' : 'feature-note'} role="status">{safepayReadinessText[safepayReadiness]}</div>
     <div className="orders-forms">
+      <ManualOrderForm token={token} products={products} disabled={busy} sandboxEnabled={sandboxEnabled} safepayReady={safepayReady} onCreated={async (order) => { setNotice(`Draft ${order.id} saved. Review the details before confirming.`); await refresh(); }} />
       <form className="feature-form" onSubmit={submitProduct}>
         <h3>Add product</h3>
         <p>Each product receives a unique, automatic ID. Leave SKU blank to generate one as well.</p>

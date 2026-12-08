@@ -200,6 +200,7 @@ def _web_note(db, prompt: dict, state: str, text: str, *, owner_review=False,
 
 
 def _fail(db, prompt: dict, state: str, message: str) -> None:
+    db.storefront_order_prompts.update_one({"_id": prompt["_id"]}, {"$set": {"delivery_outcome": state}})
     result = db.storefront_order_prompts.update_one(
         {"_id": prompt["_id"], "status": "sending"},
         {"$set": {"status": state, "updated_at": _now(), "safe_error": message}},
@@ -211,6 +212,21 @@ def _fail(db, prompt: dict, state: str, message: str) -> None:
 
 
 def _send(db, settings, prompt: dict) -> None:
+    cid = customer_service._id(prompt["owner_id"], prompt["customer_id"], "storefront")
+    with customer_service._lock_for(cid):
+        if not db.storefront_order_prompts.find_one({"_id": prompt["_id"]}):
+            return
+        db.storefront_order_prompts.update_one({"_id": prompt["_id"]}, {"$set": {"delivery_inflight": True}})
+        try:
+            _send_locked(db, settings, prompt)
+        except Exception:
+            db.storefront_order_prompts.update_one({"_id": prompt["_id"]}, {"$set": {"delivery_outcome": "uncertain"}})
+            raise
+        finally:
+            db.storefront_order_prompts.update_one({"_id": prompt["_id"]}, {"$set": {"delivery_inflight": False}})
+
+
+def _send_locked(db, settings, prompt: dict) -> None:
     now = _now()
     if not db.storefront_order_prompts.update_one(
         {"_id": prompt["_id"], "status": "queued", "next_attempt_at": {"$lte": now}},
@@ -303,6 +319,7 @@ def _send(db, settings, prompt: dict) -> None:
     except (whatsapp.MetaAccessDenied, whatsapp.MetaRejected):
         _fail(db, prompt, "failed", "meta_rejected_template")
         return
+    db.storefront_order_prompts.update_one({"_id": prompt["_id"]}, {"$set": {"delivery_outcome": "accepted", "provider_message_id": provider_id}})
     if db.storefront_order_prompts.update_one({"_id": prompt["_id"], "status": "sending"},
         {"$set": {"status": "accepted", "provider_message_id": provider_id,
                   "accepted_at": _now(), "updated_at": _now()}}).modified_count:

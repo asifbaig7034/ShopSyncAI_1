@@ -31,7 +31,7 @@ def test_model_outage_hands_off_unknown_but_keeps_grounded_product_reply(demo, m
     attempted = []
 
     def unavailable(_request, timeout):
-        assert timeout <= 2.0
+        assert timeout <= 8.0
         attempted.append(True)
         raise TimeoutError("local model unavailable")
 

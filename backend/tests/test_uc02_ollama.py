@@ -64,6 +64,13 @@ def test_ollama_sends_one_structured_local_request_and_validates_intents(monkeyp
     assert "Show demo products and recent orders" in str(payload["messages"])
 
 
+def test_local_model_routes_authenticated_requests_outside_demo_mode(monkeypatch):
+    configured = settings()
+    configured.demo_mode = False
+    monkeypatch.setattr(ollama, "_open_local", lambda *_args, **_kwargs: FakeResponse(["products", "stock"]))
+    assert ollama.classify_local_request("Show products and stock", configured) == (["products", "stock"], "ollama")
+
+
 def test_ollama_does_not_route_unrecognized_model_labels(monkeypatch):
     monkeypatch.setattr(ollama, "_open_local", lambda *_args, **_kwargs: FakeResponse(["delete_every_order"]))
     assert ollama.classify_local_request("Show recent orders", settings()) == (None, "failed")
@@ -161,7 +168,8 @@ def test_preload_uses_empty_chat_and_same_keep_alive_as_classifier(monkeypatch):
 
     classifications = []
 
-    def fake_classify(message, settings):
+    def fake_classify(message, settings, *, warmup=False):
+        assert warmup is True
         classifications.append((message, settings))
         return ["products", "stock"], "ollama"
 
@@ -182,7 +190,7 @@ def test_warmup_fails_if_real_classifier_is_unavailable(monkeypatch):
     configured = settings()
     configured.llm_provider = "ollama"
     monkeypatch.setattr(warm_ollama, "_open_local", lambda *_args, **_kwargs: FakeResponse([]))
-    monkeypatch.setattr(warm_ollama, "classify_local_request", lambda *_args: (None, "failed"))
+    monkeypatch.setattr(warm_ollama, "classify_local_request", lambda *_args, **_kwargs: (None, "failed"))
     with pytest.raises(warm_ollama.WarmupError, match="classifier warm-up failed"):
         warm_ollama.warm_model(configured)
 

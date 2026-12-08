@@ -34,7 +34,7 @@ def test_one_local_call_classifies_generic_shopping_intent_and_language_without_
     sent = []
 
     def local(request, timeout):
-        assert 0 < timeout <= 2.0
+        assert 0 < timeout <= 8.0
         sent.append(json.loads(request.data))
         return _Reply({"intent": "recommendation", "language": "roman_ur"})
 
@@ -45,9 +45,9 @@ def test_one_local_call_classifies_generic_shopping_intent_and_language_without_
     )
     assert result == ("recommendation", "roman_ur")
     assert len(sent) == 1
-    assert sent[0]["messages"][-1]["content"] == "mujhe ke liye gift suggestion chahiye"
+    assert sent[0]["messages"][-1]["content"] == "language=roman_ur; words=mujhe ke liye gift suggestion chahiye"
     assert all(name not in json.dumps(sent, ensure_ascii=False) for name in ("Ali", "Ahmed", "Lahore"))
-    assert sent[0]["format"]["properties"]["language"]["enum"] == ["en", "roman_ur", "ur"]
+    assert sent[0]["format"]["properties"]["language"]["enum"] == ["roman_ur"]
 
 
 def test_private_or_external_requests_never_call_ollama(monkeypatch):

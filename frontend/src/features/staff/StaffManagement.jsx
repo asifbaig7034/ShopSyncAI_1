@@ -59,6 +59,7 @@ export default function StaffManagement({ token }) {
     <h3>Staff access</h3>
     <p className="settings-help">Invite a staff member by email for limited stock or shipment updates. Staff cannot enter the owner dashboard, approve refunds, or manage integrations. Give the invitation code to that person privately; it appears here only once.</p>
     {error && <p className="settings-message settings-message--error" role="alert">{error}</p>}
+    <button className="button button--quiet" type="button" disabled={busy} onClick={async () => { setBusy(true); setError(''); try { await refresh(); } catch (cause) { setError(cause.message); } finally { setBusy(false); } }}>Refresh staff</button>
     <form className="settings-channel-form" onSubmit={invite}>
       <label htmlFor="staff-invite-email">Staff email</label>
       <input id="staff-invite-email" type="email" required maxLength="254" value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />

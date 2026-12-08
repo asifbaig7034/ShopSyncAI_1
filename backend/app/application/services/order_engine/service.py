@@ -816,18 +816,16 @@ def _confirm(db, order_id, actor, requester_phone=None, policy=None):
     score, reasons = _risk(db, order)
     db.execute("UPDATE orders SET risk_score=?,risk_reasons=?,updated_at=? WHERE id=?",
                (score, json.dumps(reasons), now(), order_id))
-    # Owner approval is reserved for scores strictly above the configured
-    # threshold. Older accounts may still store review_all_orders=True; that
-    # legacy setting must not hold ordinary orders or create phantom sales.
     high_risk = score > _high_risk_threshold(policy)
-    if high_risk:
+    review_all = bool((policy or {}).get("approval_rules", {}).get("review_all_orders", False))
+    if high_risk or review_all:
         db.execute("UPDATE orders SET status='RISK_HOLD' WHERE id=?", (order_id,))
         db.execute("INSERT INTO approvals(id,order_id,action,status,created_at) VALUES(?,?,?,?,?)",
-                   (uid(), order_id, "HIGH_RISK_ORDER", "PENDING", now()))
+                   (uid(), order_id, "HIGH_RISK_ORDER" if high_risk else "OWNER_ORDER_REVIEW", "PENDING", now()))
         log(db, order_id, actor, "risk_hold", score=score, reasons=reasons)
         queue_agent_event(db, "risk.held", order_id, {
             "order_id": order_id, "status": "RISK_HOLD", "risk_score": score,
-            "reasons": reasons, "review_type": "high_risk",
+            "reasons": reasons, "review_type": "high_risk" if high_risk else "owner_policy",
         })
     else:
         _book(db, order, actor, policy)
@@ -1034,6 +1032,8 @@ def record_safepay_webhook(event, merchant_api_key):
 
 
 def decide_risk(order_id, approve, reason, *, policy=None):
+    if not approve and not reason.strip():
+        raise OrderError("Give a reason for rejecting this order.")
     with transaction() as db:
         order = order_view(db, order_id)
         if order["status"] in ("CONFIRMED", "REJECTED") and order["approval"]:

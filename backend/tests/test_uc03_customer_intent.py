@@ -34,7 +34,7 @@ def test_local_customer_prompt_contains_only_allowlisted_generic_words(monkeypat
     sent = []
 
     def local(request, timeout):
-        assert 0 < timeout <= 2.0
+        assert 0 < timeout <= 8.0
         sent.append(json.loads(request.data))
         return FakeResponse("recommendation")
 

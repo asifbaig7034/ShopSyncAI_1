@@ -14,11 +14,14 @@ class Settings(BaseSettings):
     shopsync_demo_owner_token: str = ""
     mongodb_uri: str | None = None
     mongodb_db: str = "shopsync_ai"
+    frontend_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
     # Only one provider handles a request. Ollama runs locally and needs no key.
     llm_provider: Literal["gemini", "ollama"] = "gemini"
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen2.5:1.5b"
+    ollama_model: str = "qwen2.5:0.5b"
     ollama_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
+    customer_ollama_model: str = "qwen2.5:1.5b"
+    customer_intent_timeout_seconds: float = Field(default=8.0, ge=0.5, le=8.0)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_synthetic_demo: bool = False

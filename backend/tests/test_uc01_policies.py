@@ -119,24 +119,26 @@ def test_risk_threshold_only_holds_above_limit_even_with_legacy_review_all(demo,
     assert client.patch("/api/account/settings", headers=headers, json={
         "approval_rules": {"review_all_orders": True},
     }).status_code == 200
-    # This legacy account switch used to hold *every* order. A stored true
-    # value must no longer create a review for a below-threshold order.
+    # An explicit owner review rule holds even below-threshold requests.
     monkeypatch.setenv("SHOPSYNC_RISK_AMOUNT_CENTS", "99999999")
     second = _draft(client, headers, item["id"])
     automatic = client.post(f"/api/orders/{second['id']}/confirm", headers=headers)
-    assert automatic.status_code == 200 and automatic.json()["status"] == "CONFIRMED"
+    assert automatic.status_code == 200 and automatic.json()["status"] == "RISK_HOLD"
     assert automatic.json()["risk_score"] == 0
-    assert automatic.json()["approval"] is None
+    assert automatic.json()["approval"]["action"] == "OWNER_ORDER_REVIEW"
     with closing(ledger.connect()) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM approvals").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM agent_event_outbox WHERE event_type='risk.held'").fetchone()[0] == 0
-        assert connection.execute("SELECT COUNT(*) FROM financial_entries WHERE kind='SALE'").fetchone()[0] == 2
+        assert connection.execute("SELECT COUNT(*) FROM approvals").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM agent_event_outbox WHERE event_type='risk.held'").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM financial_entries WHERE kind='SALE'").fetchone()[0] == 1
+    assert client.get("/api/products", headers=headers).json()[0]["stock_qty"] == 4
+    assert client.post(f"/api/orders/{second['id']}/risk-decision", headers=headers, json={"approve": True, "reason": "Owner reviewed"}).json()["status"] == "CONFIRMED"
     assert client.get("/api/products", headers=headers).json()[0]["stock_qty"] == 3
 
     # Score 60 is exactly at the threshold; equality is still automatic.
     monkeypatch.setenv("SHOPSYNC_RISK_AMOUNT_CENTS", "100")
     assert client.patch("/api/account/settings", headers=headers, json={
         "thresholds": {"high_risk_score": 60},
+        "approval_rules": {"review_all_orders": False},
     }).status_code == 200
     equal_order = _draft(client, headers, item["id"])
     equal = client.post(f"/api/orders/{equal_order['id']}/confirm", headers=headers)

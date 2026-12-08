@@ -53,9 +53,14 @@ def warm_model(settings=None) -> float:
         raise WarmupError("Ollama did not confirm that the model was loaded.")
     # Loading weights alone does not exercise the structured intent classifier.
     # Pay its first-inference cost here rather than on the first timed request.
-    labels, mode = classify_local_request("Show products and stock", settings)
+    labels, mode = classify_local_request("Show products and stock", settings, warmup=True)
     if mode != "ollama" or not labels:
         raise WarmupError("Model loaded, but classifier warm-up failed. Check Ollama logs and model availability.")
+    if getattr(settings, "customer_ollama_model", None):
+        from backend.app.application.services.customer_intent import classify_intent_language
+        *_labels, status = classify_intent_language("What products are available?", settings=settings, report_status=True, warmup=True)
+        if status != "classified":
+            raise WarmupError("Customer model warm-up failed. Check the configured customer model and local runtime.")
     return perf_counter() - started
 
 

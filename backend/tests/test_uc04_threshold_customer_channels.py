@@ -37,7 +37,7 @@ def test_signed_storefront_yes_holds_only_above_threshold(
     owner_headers = {"Authorization": "Bearer " + login.json()["access_token"]}
     policy = client.patch("/api/account/settings", headers=owner_headers, json={
         "thresholds": {"high_risk_score": threshold},
-        "approval_rules": {"review_all_orders": True},
+        "approval_rules": {"review_all_orders": False},
     })
     assert policy.status_code == 200, policy.text
 
@@ -89,7 +89,7 @@ def test_live_whatsapp_confirm_holds_only_above_threshold(
         "Authorization": "Bearer " + login.json()["access_token"],
     }, json={
         "thresholds": {"high_risk_score": threshold},
-        "approval_rules": {"review_all_orders": True},
+        "approval_rules": {"review_all_orders": False},
     })
     assert policy.status_code == 200, policy.text
     owner = db.owners.find_one({"_id": owner["_id"]})

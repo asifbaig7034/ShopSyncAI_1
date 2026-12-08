@@ -1,8 +1,8 @@
 """UC-4 single-brand order service boundary.
 
-Order and product writes share one SQLite transaction engine. Conversation
-handlers must pass a validated real UC-1 owner, not an ID from client input.
-This local prototype uses a separate store from the Mongo owner inbox.
+Order and product writes use the shared MongoDB transaction ledger when
+MongoDB is configured. An explicit SHOPSYNC_DB supports legacy offline
+ledgers. Conversation handlers pass a validated UC-1 owner.
 """
 
 from __future__ import annotations
@@ -182,6 +182,9 @@ def ensure_order_engine() -> None:
     Each operation still uses a fresh SQLite connection; this guard only
     creates the schema and recovers an interrupted outbox lease.
     """
+    if db.uses_mongodb():
+        db.initialize()
+        return
     path = db.database_path().expanduser().resolve()
     with _initialization_lock:
         if path not in _initialized_paths or not path.is_file():

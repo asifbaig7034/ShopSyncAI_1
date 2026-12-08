@@ -9,6 +9,20 @@ def database_path():
 
 
 def connect():
+    if uses_mongodb():
+        from .mongo_ledger import MongoLedgerConnection
+        return MongoLedgerConnection(writable=False)
+    return sqlite_connect()
+
+
+def uses_mongodb():
+    from ....core.config import get_settings
+    # An explicit legacy ledger path remains supported for offline migration
+    # and existing disposable tests. The integrated application uses MongoDB.
+    return bool(get_settings().mongodb_uri) and not os.getenv("SHOPSYNC_DB")
+
+
+def sqlite_connect():
     path = database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10, isolation_level=None)
@@ -21,6 +35,11 @@ def connect():
 
 @contextmanager
 def transaction():
+    if uses_mongodb():
+        from .mongo_ledger import mongo_transaction
+        with mongo_transaction() as db:
+            yield db
+        return
     db = connect()
     try:
         db.execute("BEGIN IMMEDIATE")
@@ -34,7 +53,17 @@ def transaction():
 
 
 def initialize():
+    if uses_mongodb():
+        from .mongo_ledger import initialize_mongo
+        initialize_mongo()
+        return
     with closing(connect()) as db:
+        initialize_connection(db)
+
+
+def initialize_connection(db):
+    """Build the relational validation/query projection, without disk I/O."""
+    if True:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY, sku TEXT NOT NULL UNIQUE, name TEXT NOT NULL,

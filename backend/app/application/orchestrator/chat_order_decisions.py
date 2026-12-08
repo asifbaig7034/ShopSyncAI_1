@@ -121,13 +121,13 @@ def try_owner_order_decision(db, owner: dict, conversation_id: str | None,
     approval = order.get("approval") or {}
     current = order["status"]
     expected = "CONFIRMED" if decision == "approve" else "REJECTED"
-    completed = (current == expected and approval.get("action") == "HIGH_RISK_ORDER"
+    completed = (current == expected and approval.get("action") in {"HIGH_RISK_ORDER", "OWNER_ORDER_REVIEW"}
                  and approval.get("status") == ("APPROVED" if decision == "approve" else "REJECTED"))
     if current != "RISK_HOLD" and not completed:
         return _reply(session["_id"],
             f"Order {order_id} is {current}, not awaiting fraud-risk approval. "
             "No order was changed.", clarify=True)
-    if current == "RISK_HOLD" and (approval.get("action") != "HIGH_RISK_ORDER"
+    if current == "RISK_HOLD" and (approval.get("action") not in {"HIGH_RISK_ORDER", "OWNER_ORDER_REVIEW"}
                                     or approval.get("status") != "PENDING"):
         return _reply(session["_id"],
             f"Order {order_id} has no pending fraud-risk approval. Nothing was changed.",

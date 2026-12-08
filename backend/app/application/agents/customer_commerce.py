@@ -45,7 +45,7 @@ def handle(db, owner_id: str, intent: str, message: str) -> str:
             ))
             held = list(ledger.execute(
                 "SELECT o.id FROM orders AS o "
-                "JOIN approvals AS a ON a.order_id=o.id AND a.action='HIGH_RISK_ORDER' "
+                "JOIN approvals AS a ON a.order_id=o.id AND a.action IN ('HIGH_RISK_ORDER','OWNER_ORDER_REVIEW') "
                 "AND a.status='PENDING' WHERE o.status='RISK_HOLD' "
                 "ORDER BY o.created_at DESC, o.rowid DESC LIMIT 5"
             ))

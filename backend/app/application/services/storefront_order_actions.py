@@ -24,6 +24,10 @@ class OrderActionError(Exception):
 
 
 def _owner(db, session: dict) -> dict:
+    if session.get("customer_id", "").startswith("shop-") and not db.storefront_customers.find_one({"owner_id": session.get("owner_id"), "customer_id": session["customer_id"]}):
+        raise OrderActionError("Customer account is unavailable", 401)
+    if session.get("customer_id", "").startswith("shop-") and not db.storefront_customers.find_one({"owner_id": session.get("owner_id"), "customer_id": session["customer_id"]}):
+        raise OrderActionError("Customer account is unavailable", 401)
     owner = shop._owner(db)
     if owner is None or str(owner["_id"]) != session.get("owner_id"):
         raise OrderActionError("Shop is temporarily unavailable", 503)

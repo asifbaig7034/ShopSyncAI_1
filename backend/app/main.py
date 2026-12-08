@@ -9,11 +9,15 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from .api.routes.demo_events import router as demo_events_router
 from .api.routes.agent_events import router as agent_events_router
 from .api.routes.account import router as account_router
 from .api.routes.staff import router as staff_router
+from .api.routes.setup_connections import router as setup_connections_router
+from .api.routes.setup_connections import router as setup_connections_router
 from .api.routes.integrations import router as integrations_router
 from .api.routes.whapi_integrations import router as whapi_integrations_router
 from .api.routes.owner_chat import router as owner_chat_router
@@ -82,15 +86,20 @@ def create_app(database: Any = None) -> FastAPI:
 
     application = FastAPI(title="ShopSync AI", version="0.1.0", lifespan=lifespan)
     application.state.database = database
+    @application.exception_handler(PyMongoError)
+    async def database_unavailable(_request, _error):
+        return JSONResponse(status_code=503, content={"detail": "The database is temporarily unavailable. Saved records are preserved. Retry this same request when it is ready."})
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_origins=get_settings().frontend_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
     application.include_router(account_router)
     application.include_router(staff_router)
+    application.include_router(setup_connections_router)
+    application.include_router(setup_connections_router)
     application.include_router(integrations_router)
     application.include_router(whapi_integrations_router)
     application.include_router(owner_chat_router)

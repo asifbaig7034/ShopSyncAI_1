@@ -42,6 +42,7 @@ _SAFE_WORDS = frozenset({
     "ڈیلیوری", "ترسیل", "کب", "مناسب", "تحفہ", "مصنوعات", "پراڈکٹ",
 })
 _WORD = re.compile(r"[a-z]+|[\u0600-\u06ff]+")
+_ROMAN_WORDS = frozenset({"mujhe", "kya", "kia", "ki", "ka", "kab", "hoga", "hogi", "hai", "hain", "aap", "qeemat", "keemat", "kitna", "kitne", "chahiye", "batao", "dikhao", "acha", "achha"})
 _PII = re.compile(r"\d|@|https?://|www\.|[\\/]", re.I)
 _ACTIONS = re.compile(
     r"\b(?:change|update|cancel|refund|return|pay|payment|address|phone|"
@@ -67,7 +68,7 @@ def classify_intent(text: str, *, fallback: str = "unknown", settings=None) -> s
 
     Only a local Ollama provider is eligible. A timeout, unavailable model,
     unexpected response or identifying prompt always falls back immediately.
-    Customer-side classification has a two-second total budget and no retries;
+    Customer classification has an eight-second bound inside the ten-second reply target;
     it must never force the owner chat's 60-second inference timeout on chat.
     """
     fallback = fallback if fallback in ALLOWED_INTENTS else "unknown"
@@ -85,26 +86,28 @@ def classify_intent(text: str, *, fallback: str = "unknown", settings=None) -> s
         "additionalProperties": False,
     }
     payload = {
-        "model": settings.ollama_model,
+        "model": getattr(settings, "customer_ollama_model", settings.ollama_model),
         "messages": [
             {"role": "system", "content": (
                 "Classify a shop question from generic, filtered intent words. "
                 "Return JSON with exactly one intent: product, delivery, "
-                "recommendation, or unknown. Never answer or infer details."
+                "recommendation, or unknown. Price/stock/items mean product; shipping/arrival "
+                "mean delivery; suggest/gift mean recommendation. قیمت/مصنوعات mean product; "
+                "ڈیلیوری means delivery; تحفہ/تجویز mean recommendation. Never answer or infer details."
             )},
             {"role": "user", "content": keywords},
         ],
         "format": schema,
         "stream": False,
         "keep_alive": "30m",
-        "options": {"temperature": 0, "num_predict": 48},
+        "options": {"temperature": 0, "num_predict": 48, "num_ctx": 1024, "num_thread": 4},
     }
     request = Request(
         endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         method="POST", headers={"Content-Type": "application/json"},
     )
     try:
-        with _open_local(request, timeout=2.0) as response:
+        with _open_local(request, timeout=getattr(settings, "customer_intent_timeout_seconds", 8.0)) as response:
             result = json.loads(response.read(4096))
         if not isinstance(result, dict) or result.get("done") is not True:
             return fallback
@@ -118,7 +121,7 @@ def classify_intent(text: str, *, fallback: str = "unknown", settings=None) -> s
 
 def classify_intent_language(text: str, *, fallback_intent: str = "unknown",
                              fallback_language: str = "en", settings=None,
-                             report_status: bool = False) -> tuple[str, str] | tuple[str, str, str]:
+                             report_status: bool = False, warmup: bool = False) -> tuple[str, str] | tuple[str, str, str]:
     """Classify both labels from a privacy-filtered prompt in one local request.
 
     Callers provide a deterministic language fallback. Names, phone numbers,
@@ -145,36 +148,42 @@ def classify_intent_language(text: str, *, fallback_intent: str = "unknown",
         return finish(fallback, "skipped_private_or_unsupported")
     if endpoint is None:
         return finish(fallback, "unavailable")
+    # Ground the response language in the already-filtered script/vocabulary.
+    # Constraining the decoder to this verified hint prevents a small model
+    # from changing Urdu into English while it classifies shopping intent.
+    language_hint = ("ur" if re.search(r"[\u0600-\u06ff]", keywords)
+                     else "roman_ur" if set(keywords.split()) & _ROMAN_WORDS else "en")
     schema = {
         "type": "object",
         "properties": {
             "intent": {"type": "string", "enum": sorted(ALLOWED_INTENTS)},
-            "language": {"type": "string", "enum": sorted(ALLOWED_LANGUAGES)},
+            "language": {"type": "string", "enum": [language_hint]},
         },
         "required": ["intent", "language"],
         "additionalProperties": False,
     }
     payload = {
-        "model": settings.ollama_model,
+        "model": getattr(settings, "customer_ollama_model", settings.ollama_model),
         "messages": [
             {"role": "system", "content": (
-                "Classify generic filtered shopping words only. Return JSON with "
-                "exactly intent (product, delivery, recommendation, unknown) and "
-                "language (en, ur, roman_ur). Never answer or infer personal details."
+                "Return compact JSON: intent and language. Intent: price/stock/products/قیمت/مصنوعات "
+                "=product; shipping/arrival/delivery/ڈیلیوری=delivery; suggest/gift/recommend/تحفہ/تجویز "
+                "=recommendation; otherwise unknown. Use the supplied language hint. "
+                "Never answer or infer personal details."
             )},
-            {"role": "user", "content": keywords},
+            {"role": "user", "content": f"language={language_hint}; words={keywords}"},
         ],
         "format": schema,
         "stream": False,
         "keep_alive": "30m",
-        "options": {"temperature": 0, "num_predict": 64},
+        "options": {"temperature": 0, "num_predict": 64, "num_ctx": 1024, "num_thread": 4},
     }
     request = Request(
         endpoint, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         method="POST", headers={"Content-Type": "application/json"},
     )
     try:
-        with _open_local(request, timeout=2.0) as response:
+        with _open_local(request, timeout=180.0 if warmup else getattr(settings, "customer_intent_timeout_seconds", 8.0)) as response:
             response_json = json.loads(response.read(4096))
         if not isinstance(response_json, dict) or response_json.get("done") is not True:
             return finish(fallback, "unavailable")

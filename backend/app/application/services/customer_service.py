@@ -301,6 +301,8 @@ def _ensure_conversation(db, owner: dict, customer_id: str, *, channel: str = "d
     cid = _id(owner_id, customer_id,
               ("whatsapp:whapi:" if provider == "whapi" else "whatsapp:") + str(phone_number_id)
               if channel == "whatsapp" else channel)
+    if channel == "storefront" and customer_id.startswith("shop-") and not db.storefront_customers.find_one({"owner_id": owner_id, "customer_id": customer_id}):
+        raise ConversationConflict("Customer account is unavailable")
     doc = {
         "id": cid, "owner_id": owner_id, "channel": channel,
         "customer_id": customer_id, "customer_name": "Customer", "mode": "bot",

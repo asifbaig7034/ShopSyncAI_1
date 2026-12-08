@@ -172,6 +172,10 @@ def _send(db, guest: dict, external_id: str, digest: str, text_factory,
     inbound_id = customer_service._message_id(cid, external_id, "customer")
     owner_id = guest["owner_id"]
     with customer_service._lock_for(cid):
+        if guest["customer_id"].startswith("shop-") and not db.storefront_customers.find_one({"owner_id": owner_id, "customer_id": guest["customer_id"]}):
+            raise GuestSessionInvalid("Customer account is unavailable")
+        if guest["customer_id"].startswith("shop-") and not db.storefront_customers.find_one({"owner_id": owner_id, "customer_id": guest["customer_id"]}):
+            raise GuestSessionInvalid("Customer account is unavailable")
         customer_service._check_erased_inbound(db, owner_id, cid, inbound_id)
         doc = db.conversations.find_one({
             "_id": cid, "owner_id": owner_id, "customer_id": guest["customer_id"],

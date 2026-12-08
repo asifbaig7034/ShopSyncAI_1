@@ -46,15 +46,15 @@ def _local_endpoint(base_url: str) -> str | None:
     return f"http://{host}:{port or 11434}/api/chat"
 
 
-def classify_local_request(message: str, settings=None) -> tuple[list[str] | None, str]:
+def classify_local_request(message: str, settings=None, *, warmup: bool = False) -> tuple[list[str] | None, str]:
     """Ask the locally running model for an allowlisted intent list.
 
     Only validated, completed responses count as AI classifications. Model
     errors never become invented results; the coordinator reports a fallback.
     """
     settings = settings or get_settings()
-    if not settings.demo_mode:
-        return None, "unconfigured"
+    # Local inference is a normal authenticated application capability. Demo
+    # mode controls simulators, not whether a real local model may classify.
     endpoint = _local_endpoint(settings.ollama_base_url)
     if endpoint is None:
         return None, "failed"
@@ -105,7 +105,9 @@ def classify_local_request(message: str, settings=None) -> tuple[list[str] | Non
     # outage can recover; the first attempt reserves time for a retry even
     # when its socket times out. Invalid replies and permanent HTTP errors
     # must not be retried or presented as valid model classifications.
-    budget = min(settings.ollama_timeout_seconds, _ROUTING_BUDGET_SECONDS)
+    # Startup primes the exact structured prompt as well as model weights.
+    # API callers never opt into this startup-only cold inference allowance.
+    budget = 180.0 if warmup else min(settings.ollama_timeout_seconds, _ROUTING_BUDGET_SECONDS)
     deadline = monotonic() + budget
     for attempt in range(2):
         remaining = deadline - monotonic()

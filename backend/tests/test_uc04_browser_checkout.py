@@ -90,7 +90,7 @@ def test_browser_checkout_risk_is_strictly_above_threshold(demo, monkeypatch, th
     monkeypatch.setenv("SHOPSYNC_RISK_AMOUNT_CENTS", "100")
     changed = client.patch("/api/account/settings", headers=owner, json={
         "thresholds": {"high_risk_score": threshold},
-        "approval_rules": {"review_all_orders": True},
+        "approval_rules": {"review_all_orders": False},
     })
     assert changed.status_code == 200, changed.text
     created = client.post("/api/storefront/checkout/drafts", headers=visitor, json=_body(product_id))

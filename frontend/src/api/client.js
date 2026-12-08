@@ -242,10 +242,11 @@ export function sendConversationReply(token, conversationId, body) {
   });
 }
 
-export function eraseCustomerConversation(token, conversationId, acknowledgeUncertainDelivery = false) {
+export function eraseCustomerConversation(token, conversationId, acknowledgeUncertainDelivery = false, scope = 'conversation') {
   return request(`/api/conversations/${encodeURIComponent(conversationId)}/erase`, token, {
     method: 'POST', body: JSON.stringify({
       confirmation: 'ERASE',
+      scope,
       ...(acknowledgeUncertainDelivery ? { acknowledge_uncertain_delivery: true } : {}),
     }),
   });
