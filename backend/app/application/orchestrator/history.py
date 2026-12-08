@@ -4,23 +4,35 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from .conversation_list import record_conversation_activity
 
-def record_run(db, *, owner_id: str, conversation_id: str, request: str, response: dict, status: str) -> str:
+
+def record_run(db, *, owner_id: str, conversation_id: str, request: str,
+               response: dict, status: str, graph_run_id: str | None = None) -> str:
+    created_at = datetime.now(timezone.utc)
     record = {
         "owner_id": owner_id,
         "conversation_id": conversation_id,
         "agent_code": "orchestrator",
         "request": request,
-        "result": {"reply": response["reply"], "warnings": response["warnings"]},
+        "result": {"reply": response["reply"], "warnings": response["warnings"],
+                   "customer_cases": response.get("customer_cases", []),
+                   "customer_reply_target": response.get("customer_reply_target"),
+                   "customer_reply_status": response.get("customer_reply_status"),
+                   "displayed_risk_order_ids": response.get("displayed_risk_order_ids", [])},
         "reply": response["reply"],
         "status": status,
         "routed_agents": response["routed_agents"],
         "needs_clarification": response["needs_clarification"],
         "mode": response["mode"],
         "approval_request_id": response.get("approval_request_id"),
-        "created_at": datetime.now(timezone.utc),
+        "created_at": created_at,
     }
-    return str(db.agent_runs.insert_one(record).inserted_id)
+    if graph_run_id:
+        record["graph_run_id"] = graph_run_id
+    run_id = str(db.agent_runs.insert_one(record).inserted_id)
+    record_conversation_activity(db, owner_id, conversation_id, request, at=created_at)
+    return run_id
 
 
 def get_history(db, owner_id: str, conversation_id: str) -> list[dict]:

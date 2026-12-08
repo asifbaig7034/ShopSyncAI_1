@@ -2,5 +2,11 @@ fastapi[standard]
 pymongo
 mongomock
 pydantic-settings
+langgraph>=1.2,<2
+langsmith>=0.4,<1
+langgraph-checkpoint-mongodb>=0.5,<1
 httpx
 pytest
+pwdlib[argon2]
+email-validator
+cryptography

@@ -1,0 +1,27 @@
+.owner-chat-list{min-width:0}
+.owner-chat-list__header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px}
+.owner-chat-list h3{font-size:14px;margin:0;color:#234638}
+.owner-chat-list__new,.owner-chat-list__more,.owner-chat-list__status button{border:0;border-radius:8px;background:#e8f4eb;color:#1b6a4d;padding:7px 9px;font-size:12px;font-weight:700}
+.owner-chat-list__new:hover:not(:disabled),.owner-chat-list__more:hover:not(:disabled),.owner-chat-list__status button:hover{background:#d9eddf}
+.owner-chat-list__status{font-size:12px;line-height:1.5;color:#6b8074;margin:8px 0}
+.owner-chat-list__status--error{color:#914b35}
+.owner-chat-list__items{display:grid;gap:5px;max-height:410px;overflow-y:auto;overscroll-behavior:contain}
+.owner-chat-list__row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px;min-width:0}
+.owner-chat-list__item{display:grid;gap:3px;min-width:0;width:100%;text-align:left;border:1px solid transparent;border-radius:9px;padding:9px 10px;background:transparent;color:#284a3b}
+.owner-chat-list__item:hover:not(:disabled){background:#f4f8f5}
+.owner-chat-list__item[aria-current="page"]{background:#e8f4eb;border-color:#cfdfd2}
+.owner-chat-list__rename{border:0;border-radius:7px;padding:7px 6px;background:transparent;color:#32654c;font-size:11px;font-weight:700}
+.owner-chat-list__rename:hover:not(:disabled){background:#e8f4eb}
+.owner-chat-list__edit{grid-column:1/-1;display:grid;gap:7px;padding:8px;border:1px solid #cfdfd2;border-radius:9px;background:#f7faf8;min-width:0}
+.owner-chat-list__edit label{font-size:11px;font-weight:700;color:#38504c}
+.owner-chat-list__edit input{width:100%;min-width:0;border:1px solid #cfddd6;border-radius:7px;padding:8px;color:#284a3b;background:#fff}
+.owner-chat-list__edit-actions{display:flex;gap:6px}
+.owner-chat-list__edit-actions button{border:0;border-radius:7px;padding:6px 9px;background:#e8f4eb;color:#1b6a4d;font-size:11px;font-weight:700}
+.owner-chat-list__edit-actions button[type="submit"]{background:#1d7755;color:#fff}
+.owner-chat-list__edit-actions button:disabled{opacity:.55}
+.owner-chat-list__title{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.owner-chat-list__meta{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#74867c;font-size:11px}
+.owner-chat-list__pending{color:#93621c}
+.owner-chat-list__more{width:100%;margin-top:9px}
+.owner-chat-list button:focus-visible{outline:2px solid #2d8762;outline-offset:2px}
+@media(max-width:850px){.side-panel .owner-chat-list{grid-column:1/-1}.owner-chat-list__items{max-height:230px}}

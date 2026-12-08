@@ -134,7 +134,7 @@ def main() -> int:
             and event.get("status") == "coordinated"
             and any(row.get("agent") == "inventory_logistics" for row in event.get("agent_responses", []))
             for event in event_list.get("events", [])
-        ), "Demand event did not reach the Inventory & Logistics demo agent.")
+        ), "Demand event did not reach the Supply Chain & Operations demo agent.")
         print("PASS Fictional demand event reached a second domain, was acknowledged, and did not duplicate.")
         if not settings.mongodb_uri:
             print("NOTE MongoDB URI is empty: history and events will reset when the backend restarts.")

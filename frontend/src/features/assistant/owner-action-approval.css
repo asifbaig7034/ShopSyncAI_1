@@ -1,0 +1,23 @@
+.owner-action{align-self:stretch;max-width:min(100%,630px);padding:17px;border:1px solid #b6cee1;border-radius:13px;background:#f6faff;color:#284557}
+.owner-action__heading{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.owner-action__heading h3{margin:0;font-size:15px}
+.owner-action__badge{border-radius:99px;background:#dcebf9;color:#315681;padding:4px 9px;font-size:11px;font-weight:750;text-transform:capitalize}
+.owner-action__help,.owner-action__caution,.owner-action__outcome,.owner-action__error{font-size:12px;line-height:1.55}
+.owner-action__help{margin:11px 0;color:#4d6b80}
+.owner-action__details{display:grid;gap:7px;margin:10px 0}
+.owner-action__details div{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;padding:7px 10px;border-radius:7px;border:1px solid #e1eaf0;background:#fff}
+.owner-action__details dt{min-width:165px;color:#63798b;font-size:11px;font-weight:700}
+.owner-action__details dd{margin:0;overflow-wrap:anywhere;font-size:12px;font-weight:700}
+.owner-action__caution{margin:10px 0;background:#fff5e7;color:#815920;padding:9px 11px;border-radius:8px}
+.owner-action__outcome{margin:10px 0 0;background:#eaf3ed;color:#2f654b;padding:9px 11px;border-radius:8px}
+.owner-action__error{margin:9px 0 0;color:#914b35}
+.owner-action__reason{display:grid;gap:7px;margin:12px 0;font-size:12px;font-weight:700}
+.owner-action__reason textarea{min-width:0;width:100%;resize:vertical;padding:10px;border:1px solid #a8c9dc;border-radius:8px;background:white;color:#244638;line-height:1.5}
+.owner-action__reason textarea:focus-visible,.owner-action button:focus-visible{outline:2px solid #2d8762;outline-offset:2px}
+.owner-action__actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.owner-action__actions .button{font-size:12px;padding:9px 12px}
+.owner-action-list{display:grid;gap:11px;width:100%}
+.owner-action-list__heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.owner-action-list__heading h3{margin:0;font-size:14px;color:#244638}
+.owner-action-list__heading button,.owner-action-list__error button{padding:6px 9px;border:0;border-radius:8px;background:#e8f4eb;color:#1b6a4d;font-size:11px;font-weight:700}
+.owner-action-list__error{align-self:stretch;border-radius:8px;background:#fff3ef;color:#914b35;padding:10px 12px;font-size:12px;line-height:1.5}

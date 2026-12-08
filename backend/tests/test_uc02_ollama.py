@@ -69,6 +69,19 @@ def test_ollama_does_not_route_unrecognized_model_labels(monkeypatch):
     assert ollama.classify_local_request("Show recent orders", settings()) == (None, "failed")
 
 
+def test_ollama_can_route_shipping_without_marking_it_unsupported(monkeypatch):
+    requests = []
+
+    def fake_open(request, timeout):
+        assert 0 < timeout <= llm._ROUTING_BUDGET_SECONDS
+        requests.append(json.loads(request.data))
+        return FakeResponse(["shipping"])
+
+    monkeypatch.setattr(ollama, "_open_local", fake_open)
+    assert ollama.classify_local_request("Show shipment status", settings()) == (["shipping"], "ollama")
+    assert "shipping" in requests[0]["messages"][0]["content"]
+
+
 def test_ollama_failure_reports_failure_without_claiming_ai_result(monkeypatch):
     attempts = []
 
@@ -95,8 +108,8 @@ def test_ollama_recovers_from_one_transient_failure(monkeypatch):
         ["products", "stock"], "ollama"
     )
     assert len(timeouts) == 2
-    assert 0 < timeouts[0] <= 45 * 0.7
-    assert 0 < timeouts[1] <= 45
+    assert 0 < timeouts[0] <= llm._ROUTING_BUDGET_SECONDS * 0.7
+    assert 0 < timeouts[1] <= llm._ROUTING_BUDGET_SECONDS
 
 
 def test_ollama_retries_a_timeout_once(monkeypatch):

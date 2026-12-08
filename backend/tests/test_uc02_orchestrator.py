@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from backend.app.application.orchestrator import coordinator
+from backend.app.application.services.audit_service import record_uc2_audit
 
 
 def test_only_authenticated_owner_can_use_uc2(demo):
@@ -30,6 +31,28 @@ def test_combined_results_come_from_saved_business_data_and_are_audited(demo):
     assert db.system_events.count_documents({"owner_id": sample["owner_id"], "event_type": "audit.uc2.request"}) == 1
 
 
+def test_replaying_a_saved_uc2_audit_does_not_duplicate_modern_or_legacy_events(demo):
+    client, db, sample, headers = demo
+    sent = client.post("/api/owner/chat", headers=headers, json={"message": "Show stock"})
+    assert sent.status_code == 200, sent.text
+    run = db.agent_runs.find_one({"owner_id": sample["owner_id"]})
+    run_id = str(run["_id"])
+    audit = db.system_events.find_one({"owner_id": sample["owner_id"],
+                                       "event_type": "audit.uc2.request"})
+    assert audit["event_id"] == f"audit.uc2.request:{run_id}"
+    args = {"owner_id": sample["owner_id"], "conversation_id": sent.json()["conversation_id"],
+            "run_id": run_id, "status": run["status"], "routed_agents": run["routed_agents"]}
+    record_uc2_audit(db, **args)
+    assert db.system_events.count_documents({"owner_id": sample["owner_id"],
+                                              "event_type": "audit.uc2.request"}) == 1
+    # A legacy record has no event_id; migration must not create a second log.
+    db.system_events.update_one({"_id": audit["_id"]}, {"$unset": {"event_id": ""}})
+    record_uc2_audit(db, **args)
+    assert db.system_events.count_documents({"owner_id": sample["owner_id"],
+                                              "event_type": "audit.uc2.request"}) == 1
+    assert "Show stock" not in str(db.system_events.find_one({"_id": audit["_id"]}))
+
+
 def test_clarification_resumes_same_conversation_and_history(demo):
     client, _, _, headers = demo
     first = client.post("/api/owner/chat", headers=headers, json={"message": "Show me"}).json()
@@ -42,6 +65,7 @@ def test_clarification_resumes_same_conversation_and_history(demo):
     saved = client.get("/api/owner/chat/history", headers=headers, params={"conversation_id": first["conversation_id"]})
     assert saved.status_code == 200
     assert len(saved.json()["messages"]) == 2
+    assert [item["needs_clarification"] for item in saved.json()["messages"]] == [True, False]
 
 
 def test_disabled_agent_and_agent_failure_yield_partial_results(demo, monkeypatch):
