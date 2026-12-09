@@ -219,3 +219,24 @@ def test_whatsapp_connection_changes_appear_in_redacted_owner_settings_history(d
     for private in (TOKEN, WABA, PHONE, "+92", "token_ciphertext"):
         assert private not in str(entries) and private not in recorded
     assert client.get(url, headers={"Authorization": "Bearer invalid"}).status_code == 401
+
+
+def test_wrong_meta_account_id_reports_setup_error_not_gateway(demo, monkeypatch):
+    client, db, _, _ = demo
+    headers, owner_id = _real_owner(client)
+    _enable_key(monkeypatch)
+    _use_meta(monkeypatch, lambda request: httpx.Response(400,json={"error":{"code":100,"message":"(#100) Tried accessing nonexisting field (phone_numbers)"}}))
+    response=client.post(f"{ENDPOINT}/connect",headers=headers,json={"waba_id":WABA,"phone_number_id":PHONE,"access_token":TOKEN})
+    assert response.status_code==400,response.text
+    assert "Messaging Account ID" in response.json()["detail"]
+    assert db.integration_connections.count_documents({"owner_id":owner_id})==0
+
+
+def test_expired_meta_token_reports_credentials_not_gateway(demo, monkeypatch):
+    client, db, _, _ = demo
+    headers, owner_id = _real_owner(client)
+    _enable_key(monkeypatch)
+    _use_meta(monkeypatch, lambda request: httpx.Response(400,json={"error":{"code":190,"error_subcode":463,"message":"Expired token"}}))
+    response=client.post(f"{ENDPOINT}/connect",headers=headers,json={"waba_id":WABA,"phone_number_id":PHONE,"access_token":TOKEN})
+    assert response.status_code==400,response.text
+    assert "access token" in response.json()["detail"].lower()

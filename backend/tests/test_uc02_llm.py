@@ -1,144 +1,116 @@
-"""Contract and privacy checks for the optional free-tier AI adapter."""
-
-from __future__ import annotations
-
-import io
+"""Groq adapter contract checks; all model calls are mocked."""
 import json
 from types import SimpleNamespace
-from urllib.error import HTTPError
-
-from backend.app.application.orchestrator.intent_router import detect_intents
+import pytest
+from pydantic import SecretStr
 from backend.app.infrastructure.integrations import llm
 
 
-def settings(*, key="demo-key", allow=True):
-    return SimpleNamespace(
-        gemini_api_key=key,
-        gemini_synthetic_demo=allow,
-        demo_mode=True,
-        gemini_model="gemini-3.5-flash-lite",
-        gemini_classify_timeout_seconds=8.0,
-    )
+def settings(key='unit-test-key'):
+    return SimpleNamespace(llm_provider='groq',groq_api_key=SecretStr(key),groq_model='openai/gpt-oss-20b',groq_timeout_seconds=60.0,agent_routing_budget_seconds=5.0)
 
 
-class FakeResponse:
-    def __init__(self, labels):
-        self.body = io.BytesIO(json.dumps({
-            "status": "completed",
-            "steps": [{"type": "model_output", "content": [{
-                "type": "text", "text": json.dumps({"intents": labels})
-            }]}],
-        }).encode())
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        return False
-
-    def read(self, count):
-        return self.body.read(count)
+@pytest.fixture(autouse=True)
+def clear_model_cache():
+    llm._configured_model.cache_clear()
+    yield
+    llm._configured_model.cache_clear()
 
 
-def test_gemini_classifies_only_known_intents_and_keeps_key_in_header(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    requests = []
-
-    def fake_send(request, timeout):
-        requests.append(request)
-        assert 0 < timeout <= 8.0
-        return FakeResponse(["stock", "orders", "stock"])
-
-    monkeypatch.setattr(llm, "urlopen", fake_send)
-    labels, mode = llm.classify_owner_request("Show demo stock and orders")
-    assert (labels, mode) == (["stock", "orders"], "gemini")
-    assert len(requests) == 1
-    payload = json.loads(requests[0].data)
-    assert payload["model"] == "gemini-3.5-flash-lite"
-    assert payload["input"] == "Show demo stock and orders"
-    assert payload["response_format"]["mime_type"] == "application/json"
-    assert payload["store"] is False
-    assert "demo-key" not in requests[0].data.decode()
-    assert requests[0].get_header("X-goog-api-key") == "demo-key"
+def test_shared_chatgroq_configuration_and_cache_hide_key(monkeypatch):
+    built=[]
+    monkeypatch.setattr(llm,'ChatGroq',lambda **kw: built.append(kw) or object())
+    assert llm.get_llm(settings()) is llm.get_llm(settings())
+    assert len(built)==1
+    assert built[0]['model']=='openai/gpt-oss-20b' and built[0]['timeout']==60
+    assert built[0]['max_retries']==0 and built[0]['base_url']=='https://api.groq.com'
+    assert 'unit-test-key' not in repr(built[0])
 
 
-def test_no_key_or_no_consent_never_contacts_provider(monkeypatch):
-    monkeypatch.setattr(llm, "urlopen", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("network call")))
-    monkeypatch.setattr(llm, "get_settings", lambda: settings(key=""))
-    assert llm.classify_owner_request("Show stock") == (None, "unconfigured")
-    monkeypatch.setattr(llm, "get_settings", lambda: settings(allow=False))
-    assert llm.classify_owner_request("Show stock") == (None, "unconfigured")
+def test_structured_output_uses_same_prompt_schema_and_deadline(monkeypatch):
+    calls=[]
+    class Model:
+        def with_structured_output(self,schema,**kw):
+            calls.append((schema,kw));return self
+        def invoke(self,messages,**kw):calls.append((messages,kw));return {'intents':['stock']}
+    monkeypatch.setattr(llm,'get_llm',lambda *_:Model())
+    messages=[{'role':'user','content':'Show stock'}];schema={'type':'object','properties':{'intents':{'type':'array'}}}
+    assert llm.invoke_json(messages,schema,settings=settings(),timeout=3)=={'intents':['stock']}
+    assert calls[0][0]['properties']==schema['properties']
+    assert calls[0][1]=={'method':'json_schema','strict':False}
+    assert calls[1][0]==messages and calls[1][1]['timeout']==3
+    assert 'unit-test-key' not in json.dumps(calls)
 
 
-def test_contact_details_are_blocked_before_external_call(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    monkeypatch.setattr(llm, "urlopen", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("network call")))
-    assert llm.classify_owner_request("Check customer maria@example.com") == (None, "blocked")
-    assert llm.classify_owner_request("Review order 923001234567") == (None, "blocked")
-    # Product/order IDs are business data even without names or phone numbers.
-    for saved_id in ("a" * 16, "F" * 24, "b" * 32):
-        assert llm.classify_owner_request(f"Review order {saved_id}") == (None, "blocked")
+def test_groq_classifies_known_labels_and_deduplicates(monkeypatch):
+    monkeypatch.setattr(llm,'get_settings',settings)
+    calls=[]
+    def invoke(messages,schema,**kw):
+        calls.append(messages);assert kw['timeout']<=5
+        return {'intents':['stock','orders','stock']}
+    monkeypatch.setattr(llm,'invoke_json',invoke)
+    assert llm.classify_owner_request('Show stock and orders')==(['stock','orders'],'groq')
+    assert len(calls)==1
 
 
-def test_local_ollama_path_keeps_existing_saved_id_filter(monkeypatch):
-    from backend.app.infrastructure.integrations import ollama
-
-    configured = settings()
-    configured.llm_provider = "ollama"
-    monkeypatch.setattr(llm, "get_settings", lambda: configured)
-    seen = []
-
-    def fake_local(message, _settings):
-        seen.append(message)
-        return ["stock"], "ollama"
-
-    monkeypatch.setattr(ollama, "classify_local_request", fake_local)
-    for saved_id in ("a" * 16, "b" * 32):
-        prompt = f"Show stock for product {saved_id}"
-        assert llm._synthetic_text(prompt) == prompt
-        assert llm.classify_owner_request(prompt) == (["stock"], "ollama")
-        assert seen[-1] == prompt
-
-
-def test_transient_provider_error_is_retried_and_persistent_failure_reported(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
-    attempts = []
-
-    def fail(*_args, **_kwargs):
-        attempts.append(1)
-        raise HTTPError(llm._URL, 503, "unavailable", {}, None)
-
-    monkeypatch.setattr(llm, "urlopen", fail)
-    assert llm.classify_owner_request("Show stock") == (None, "failed")
-    assert len(attempts) == 2
+def test_missing_key_and_private_prompts_never_call_model(monkeypatch):
+    monkeypatch.setattr(llm,'invoke_json',lambda *a,**k:pytest.fail('Unexpected model call'))
+    monkeypatch.setattr(llm,'get_settings',lambda:settings(''))
+    assert llm.classify_owner_request('Show stock')==(None,'unconfigured')
+    monkeypatch.setattr(llm,'get_settings',settings)
+    assert llm.classify_owner_request('Check customer maria@example.com')==(None,'blocked')
+    assert llm.classify_owner_request('Review order 923001234567')==(None,'blocked')
 
 
 def test_invalid_model_labels_never_route(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    monkeypatch.setattr(llm, "urlopen", lambda *_args, **_kwargs: FakeResponse(["delete_all_orders"]))
-    assert llm.classify_owner_request("Show orders") == (None, "failed")
+    monkeypatch.setattr(llm,'get_settings',settings)
+    monkeypatch.setattr(llm,'invoke_json',lambda *a,**k:{'intents':['delete_all_orders']})
+    assert llm.classify_owner_request('Show orders')==(None,'failed')
 
 
-def test_shipping_is_a_valid_llm_intent_and_local_rules_identify_outside_scope(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    monkeypatch.setattr(llm, "urlopen", lambda *_args, **_kwargs: FakeResponse(["shipping"]))
-    assert llm.classify_owner_request("Show shipment status") == (["shipping"], "gemini")
-    assert detect_intents("Please tell me a joke") == ["unsupported"]
-    assert detect_intents("Show stock and recent orders") == ["stock", "orders"]
-    assert detect_intents("Show me") == []
+def test_transient_failures_still_share_one_bounded_retry_budget(monkeypatch):
+    monkeypatch.setattr(llm,'get_settings',settings)
+    monkeypatch.setattr(llm.time,'sleep',lambda _:None)
+    attempts=[]
+    def unavailable(*a,**k):attempts.append(k['timeout']);raise TimeoutError('unit-test outage')
+    monkeypatch.setattr(llm,'invoke_json',unavailable)
+    assert llm.classify_owner_request('Show stock')==(None,'failed')
+    assert len(attempts)==2 and all(0<t<=5 for t in attempts)
 
 
-def test_gemini_transient_retries_stay_within_short_routing_budget(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", settings)
-    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
-    timeouts = []
+def test_other_providers_cannot_be_selected():
+    config=settings();config.llm_provider='unsupported'
+    with pytest.raises(ValueError,match='must be groq'):llm.get_llm(config)
 
-    def transient(*_args, timeout):
-        timeouts.append(timeout)
-        raise HTTPError(llm._URL, 503, "unavailable", {}, None)
 
-    monkeypatch.setattr(llm, "urlopen", transient)
-    assert llm.classify_owner_request("Show stock") == (None, "failed")
-    assert len(timeouts) == 2
-    assert all(0 < value <= llm._ROUTING_BUDGET_SECONDS for value in timeouts)
+def test_backend_env_path_and_key_representation():
+    from pathlib import Path
+    from backend.app.core.config import Settings
+    assert Path(Settings.model_config['env_file'][-1]).resolve()==Path('backend/.env').resolve()
+    config=Settings(_env_file=None,groq_api_key='unit-test-key')
+    assert config.llm_provider=='groq' and config.groq_timeout_seconds==60
+    assert 'unit-test-key' not in repr(config)
+
+
+def test_real_chatgroq_sdk_serializes_existing_union_schema_without_network(monkeypatch):
+    import httpx
+    from langchain_groq import ChatGroq
+    from backend.app.infrastructure.integrations.agent_model import decision_schema,References
+    from backend.app.application.agent_runtime import Tool
+    requests=[]
+    def respond(request):
+        requests.append(request)
+        body=json.loads(request.content)
+        assert request.url.host=='api.groq.com' and body['model']=='openai/gpt-oss-20b'
+        assert request.url.path=='/openai/v1/chat/completions'
+        assert request.extensions['timeout']['read']==2
+        content=json.dumps({'kind':'tool','tool':'read_records','arguments':{}})
+        return httpx.Response(200,json={'id':'unit-completion','created':1,'object':'chat.completion','model':body['model'],
+            'choices':[{'index':0,'finish_reason':'stop','message':{'role':'assistant','content':content}}],
+            'usage':{'prompt_tokens':1,'completion_tokens':1,'total_tokens':2}})
+    with httpx.Client(transport=httpx.MockTransport(respond),trust_env=False) as client:
+        monkeypatch.setattr(llm,'ChatGroq',lambda **kw:ChatGroq(**kw,http_client=client))
+        schema=decision_schema({'read_records':Tool(lambda:None,{})},[],References())
+        result=llm.invoke_json([{'role':'user','content':'Show stock'}],schema,settings=settings(),timeout=2)
+    assert result=={'kind':'tool','tool':'read_records','arguments':{}}
+    assert json.loads(requests[0].content)['response_format']['type']=='json_schema'

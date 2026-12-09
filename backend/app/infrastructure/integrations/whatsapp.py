@@ -21,6 +21,10 @@ class MetaAccessDenied(MetaVerificationError):
     """Meta refused access with the submitted token or WABA ID."""
 
 
+class MetaAccountInvalid(MetaVerificationError):
+    """The supplied account cannot expose the WhatsApp phone-number edge."""
+
+
 class PhoneNumberNotFound(MetaVerificationError):
     """The requested phone number was not found under this WABA."""
 
@@ -63,6 +67,20 @@ def verify_phone_number(*, version: str, waba_id: str, phone_number_id: str,
                                       headers={"Authorization": f"Bearer {access_token}"})
                 if response.status_code in (401, 403):
                     raise MetaAccessDenied()
+                if response.status_code == 400:
+                    try:
+                        body = response.json()
+                        error = body.get("error", {}) if isinstance(body, dict) else {}
+                        if not isinstance(error, dict):
+                            error = {}
+                    except ValueError:
+                        error = {}
+                    code = error.get("code")
+                    message = str(error.get("message", "")).lower()
+                    if code == 100 and "phone_numbers" in message and "nonexisting field" in message:
+                        raise MetaAccountInvalid()
+                    if code in (10, 100, 190, 200):
+                        raise MetaAccessDenied()
                 if response.status_code != 200:
                     raise MetaUnavailable()
                 try:

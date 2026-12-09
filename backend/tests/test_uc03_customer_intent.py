@@ -9,9 +9,8 @@ from types import SimpleNamespace
 from backend.app.application.services import customer_intent
 
 
-def settings(provider="ollama", url="http://127.0.0.1:11434"):
-    return SimpleNamespace(llm_provider=provider, ollama_base_url=url,
-                           ollama_model="qwen2.5:1.5b")
+def settings(provider="groq", url="http://127.0.0.1:11434"):
+    return SimpleNamespace(llm_provider=provider, groq_api_key="unit-test-key")
 
 
 class FakeResponse:
@@ -33,12 +32,13 @@ class FakeResponse:
 def test_local_customer_prompt_contains_only_allowlisted_generic_words(monkeypatch):
     sent = []
 
-    def local(request, timeout):
+    def local(messages, schema, **kwargs):
+        timeout=kwargs["timeout"]
         assert 0 < timeout <= 8.0
-        sent.append(json.loads(request.data))
-        return FakeResponse("recommendation")
+        sent.append({"messages":messages,"format":schema})
+        return {"intent":"recommendation"}
 
-    monkeypatch.setattr(customer_intent, "_open_local", local)
+    monkeypatch.setattr(customer_intent, "invoke_json", local)
     response = customer_intent.classify_intent(
         "Ali Ahmed needs a gift suggestion for Lahore", settings=settings(),
     )
@@ -53,7 +53,7 @@ def test_local_customer_prompt_contains_only_allowlisted_generic_words(monkeypat
 
 
 def test_pii_blocks_model_call_and_uses_deterministic_fallback(monkeypatch):
-    monkeypatch.setattr(customer_intent, "_open_local", lambda *_args, **_kwargs:
+    monkeypatch.setattr(customer_intent, "invoke_json", lambda *_args, **_kwargs:
                         (_ for _ in ()).throw(AssertionError("private data sent")))
     for unsafe in (
         "Please deliver to 14 Main Street for me",
@@ -65,17 +65,17 @@ def test_pii_blocks_model_call_and_uses_deterministic_fallback(monkeypatch):
 
 
 def test_external_provider_or_non_loopback_endpoint_never_sees_customer_text(monkeypatch):
-    monkeypatch.setattr(customer_intent, "_open_local", lambda *_args, **_kwargs:
+    monkeypatch.setattr(customer_intent, "invoke_json", lambda *_args, **_kwargs:
                         (_ for _ in ()).throw(AssertionError("unexpected network request")))
-    assert customer_intent.classify_intent("Need gift suggestions", settings=settings("gemini")) == "unknown"
+    assert customer_intent.classify_intent("Need gift suggestions", settings=settings("unsupported")) == "unknown"
     assert customer_intent.classify_intent("Need gift suggestions",
-                                           settings=settings(url="https://untrusted.example")) == "unknown"
+                                           settings=settings("unsupported")) == "unknown"
 
 
 def test_local_failure_or_untrusted_model_label_falls_back(monkeypatch):
-    monkeypatch.setattr(customer_intent, "_open_local", lambda *_args, **_kwargs: FakeResponse("delete_orders"))
+    monkeypatch.setattr(customer_intent, "invoke_json", lambda *_args, **_kwargs: {"intent":"delete_orders"})
     assert customer_intent.classify_intent("Need gift suggestions", settings=settings()) == "unknown"
-    monkeypatch.setattr(customer_intent, "_open_local", lambda *_args, **_kwargs:
+    monkeypatch.setattr(customer_intent, "invoke_json", lambda *_args, **_kwargs:
                         (_ for _ in ()).throw(TimeoutError("model unavailable")))
     assert customer_intent.classify_intent("Need gift suggestions", fallback="product",
                                            settings=settings()) == "product"

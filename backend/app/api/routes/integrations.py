@@ -12,7 +12,7 @@ from ...core.config import get_settings
 from ...core.security import require_real_owner
 from ...infrastructure.db.mongo import database_for_request
 from ...infrastructure.integrations.whatsapp import (
-    MetaAccessDenied, MetaUnavailable, PhoneNumberNotFound,
+    MetaAccessDenied, MetaAccountInvalid, MetaUnavailable, PhoneNumberNotFound,
 )
 from ..schemas.integrations import WhatsAppConnectRequest, WhatsAppStatus
 
@@ -67,9 +67,12 @@ def connect(payload: WhatsAppConnectRequest, request: Request,
         )
     except EncryptionUnavailable as exc:
         raise HTTPException(status_code=503, detail="Configure the server integration encryption key.") from exc
+    except MetaAccountInvalid as exc:
+        raise HTTPException(status_code=400,
+                            detail="Meta rejected this account ID: it does not expose phone_numbers. Copy the Messaging Account ID (WABA ID) from Meta WhatsApp API Setup, then verify it with this phone number. The separate WhatsApp account ID is not interchangeable.") from exc
     except (MetaAccessDenied, PhoneNumberNotFound) as exc:
         raise HTTPException(status_code=400,
-                            detail="Meta could not confirm this WABA, token and phone number.") from exc
+                            detail="Meta could not confirm this WABA, access token and phone number. Check the account ID and token permissions or expiry.") from exc
     except MetaUnavailable as exc:
         raise HTTPException(status_code=502,
                             detail="Could not reach Meta for verification. No credentials were saved.") from exc
@@ -90,3 +93,14 @@ def verify(request: Request, owner: dict = Depends(require_real_owner)) -> Whats
 @router.delete("", response_model=WhatsAppStatus)
 def disconnect(request: Request, owner: dict = Depends(require_real_owner)) -> WhatsAppStatus:
     return WhatsAppStatus.model_validate(disconnect_whatsapp(database_for_request(request), _owner_id(owner)))
+
+
+@router.post("/connect-saved", response_model=WhatsAppStatus)
+def connect_saved(request: Request, owner: dict = Depends(require_real_owner)) -> WhatsAppStatus:
+    settings = get_settings()
+    if not (settings.whatsapp_waba_id and settings.whatsapp_phone_number_id
+            and settings.meta_access_token.get_secret_value()):
+        raise HTTPException(503, "Configure the private Meta token, WABA ID and phone number ID.")
+    return connect(WhatsAppConnectRequest(waba_id=settings.whatsapp_waba_id,
+                   phone_number_id=settings.whatsapp_phone_number_id,
+                   access_token=settings.meta_access_token), request, owner)

@@ -22,8 +22,8 @@ if str(ROOT) not in sys.path:
 from backend.scripts import evaluate_langsmith_safety_contracts as safety
 
 GROUPS = {
-    "owner_gemini_contracts": "backend/tests/test_uc02_llm.py",
-    "owner_ollama_contracts": "backend/tests/test_uc02_ollama.py",
+    "owner_groq_contracts": "backend/tests/test_uc02_llm.py",
+    "owner_compatibility_contracts": "backend/tests/test_uc02_ollama.py",
     "customer_model_outage": "backend/tests/test_uc03_model_outage.py",
 }
 EXAMPLES = [{"inputs": {"group": name}, "outputs": {"expected_pass": True}}

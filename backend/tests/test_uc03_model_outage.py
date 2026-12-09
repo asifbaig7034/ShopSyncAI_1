@@ -25,17 +25,17 @@ def test_model_outage_hands_off_unknown_but_keeps_grounded_product_reply(demo, m
     })
     assert saved.status_code == 201, saved.text
     monkeypatch.setattr(customer_intent, "get_settings", lambda: SimpleNamespace(
-        llm_provider="ollama", ollama_base_url="http://127.0.0.1:11434",
-        ollama_model="fictional-model",
+        llm_provider="groq", groq_api_key="unit-test-key",
     ))
     attempted = []
 
-    def unavailable(_request, timeout):
+    def unavailable(*args, **kwargs):
+        timeout=kwargs["timeout"]
         assert timeout <= 8.0
         attempted.append(True)
         raise TimeoutError("local model unavailable")
 
-    monkeypatch.setattr(customer_intent, "_open_local", unavailable)
+    monkeypatch.setattr(customer_intent, "invoke_json", unavailable)
     known = client.post("/api/demo/messages", headers=headers, json={
         "customer_id": "known", "external_id": "first",
         "text": "What is the Cotton Shirt price?",
@@ -86,10 +86,9 @@ def test_customer_privacy_skip_is_not_misreported_as_model_outage(demo, monkeypa
     client, _db, _sample, _headers = demo
     headers = _owner(client)
     monkeypatch.setattr(customer_intent, "get_settings", lambda: SimpleNamespace(
-        llm_provider="ollama", ollama_base_url="http://127.0.0.1:11434",
-        ollama_model="fictional-model",
+        llm_provider="groq", groq_api_key="unit-test-key",
     ))
-    monkeypatch.setattr(customer_intent, "_open_local", lambda *_args, **_kwargs:
+    monkeypatch.setattr(customer_intent, "invoke_json", lambda *_args, **_kwargs:
                         (_ for _ in ()).throw(AssertionError("private prompt sent")))
     query = client.post("/api/demo/messages", headers=headers, json={
         "customer_id": "private", "external_id": "asking-price",

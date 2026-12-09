@@ -529,7 +529,7 @@ def _customer_hint(text: str, language: str) -> tuple[str, str, str]:
 def _save_customer_model_status(db, owner_id: str, cid: str, language: str,
                                 status: str) -> None:
     update = {"$set": {"language": language,
-                       "ai_mode": "ollama" if status == "classified" else "local_rules"}}
+                       "ai_mode": "groq" if status == "classified" else "local_rules"}}
     if status == "unavailable":
         update["$set"]["llm_attention"] = {
             "reason": "customer_model_unavailable", "at": _now(),
@@ -560,6 +560,17 @@ def _handover(db, owner_id: str, cid: str, reason: str, reply_id: str,
                                           "last_message": msg["text"], "updated_at": _now()},
                                  "$push": {"messages": msg}})
 
+
+
+def _try_customer_agent(db,owner,doc,text,inbound_id,language,*,session=None,external_id=None):
+    # Exact legacy commands preserve their signed/idempotent protocol. Ordinary
+    # natural-language requests use the bounded model tool loop instead.
+    if re.match(r"^\s*(?:ORDER\s+\S+\s+\d+\s*\||EDIT\s+[A-Fa-f0-9]{16}\s+|(?:CONFIRM|STATUS|CANCEL)\s+[A-Fa-f0-9]{16}\s*$|(?:RETURN|REFUND)\s+[A-Fa-f0-9]{16}\s+)",text,re.I):
+        return None
+    if re.fullmatch(r"\s*(?:hello|hi|hey|salam|assalam o alaikum)\s*[!.]*\s*",text,re.I):
+        return None
+    from .customer_agent import respond
+    return respond(db,owner,doc.get('_id') or doc['id'],text,inbound_id,language,session=session,external_id=external_id)
 
 def receive_demo_message(db, owner: dict, customer_id: str, text: str, external_id: str | None) -> dict:
     cid = _id(str(owner["_id"]), customer_id)
@@ -596,6 +607,11 @@ def _receive_unlocked(db, owner: dict, customer_id: str, text: str, external_id:
         _handover(db, owner_id, cid, "Customer requested the owner", reply_id, language, TEXT["human"][language])
     elif COMPLAINT_INTENT.search(text):
         _handover(db, owner_id, cid, "Customer complaint requires owner attention", reply_id, language, TEXT["human"][language])
+    elif (agent_result := _try_customer_agent(db,owner,doc,text,inbound_id,language)) is not None:
+        if agent_result['status']=='handover' or agent_result.get('needs_owner_review'):
+            _handover(db,owner_id,cid,'Customer agent needs owner assistance',reply_id,language,agent_result['reply'])
+        else:
+            _append(db,owner_id,cid,_message(reply_id,'assistant',agent_result['reply']),expected_mode='bot')
     elif ORDER_COMMAND.match(text):
         # The deterministic inbound ID is the idempotency key for UC-4.
         try:
@@ -1036,6 +1052,11 @@ def _receive_live_unlocked(db, owner: dict, customer_id: str, text: str,
             if reply is not None:
                 _append(db, owner_id, cid, _live_message(reply_id, "assistant", reply, doc),
                         expected_mode="bot")
+    elif (agent_result := _try_customer_agent(db,owner,doc,content,inbound_id,language,external_id=external_id)) is not None:
+        if agent_result['status']=='handover' or agent_result.get('needs_owner_review'):
+            _handover(db,owner_id,cid,'Customer agent needs owner assistance',reply_id,language,agent_result['reply'],live=True)
+        else:
+            _append(db,owner_id,cid,_live_message(reply_id,'assistant',agent_result['reply'],doc),expected_mode='bot')
     elif ORDER_COMMAND.match(content):
         _live_order_command(db, owner, customer_id, content, inbound_id,
                             reply_id, doc, phone_number_id, external_id, language)

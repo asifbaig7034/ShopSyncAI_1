@@ -31,6 +31,7 @@ from .api.routes.whapi_webhook import router as whapi_webhook_router
 from .api.routes.safepay_webhook import router as safepay_webhook_router
 from .api.routes.products import router as products_router
 from .api.routes.orders import router as orders_router
+from .api.routes.courier import router as courier_router
 from .core.config import get_settings
 from .application.events.order_bridge import drain_order_events
 from .application.services.whatsapp_delivery import process_pending_messages
@@ -108,6 +109,7 @@ def create_app(database: Any = None) -> FastAPI:
     application.include_router(agent_events_router)
     application.include_router(products_router)
     application.include_router(orders_router)
+    application.include_router(courier_router)
     application.include_router(conversations_router)
     application.include_router(customer_complaints_router)
     application.include_router(customer_privacy_router)

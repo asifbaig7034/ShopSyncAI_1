@@ -212,6 +212,9 @@ class OwnerRequestState(TypedDict, total=False):
     original_message: str
     agent_settings: dict
     session_id: str
+    conversation_context: list[dict]
+    agent_traces: dict
+    agent_clarifications: list[str]
     pending_request: str | None
     full_request: str
     graph_run_id: str
@@ -259,9 +262,17 @@ def _load_context(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext
     original_message = message.strip()
     session = get_or_create_session(db, owner_id, state.get("conversation_id"))
     full_request = message_with_context(session, original_message)
+    recent = list(db.agent_runs.find({'owner_id':owner_id,'conversation_id':session['_id']},
+                   {'request':1,'reply':1,'routed_agents':1,'agent_traces':1}).sort('created_at',-1).limit(3))
+    recent.reverse()
+    conversation_context = [{'request':row.get('request','')[:500],
+                             'reply':row.get('reply','')[:1200],
+                             'agents':row.get('routed_agents',[]),
+                             'catalogue_only':bool(row.get('agent_traces')) and row.get('routed_agents')==['inventory_logistics'] and all(t.get('tools') and all(tool.get('tool')=='query_catalogue' for tool in t['tools']) for t in row.get('agent_traces',{}).values())} for row in recent]
     return {
         "agent_settings": agent_settings, "session_id": session["_id"],
         "pending_request": session.get("pending_request"),
+        "conversation_context": conversation_context,
         "original_message": original_message, "full_request": full_request,
         "started": perf_counter(),
     }
@@ -283,10 +294,14 @@ def _classify(state: OwnerRequestState) -> dict:
     except Exception:
         ai_labels, ai_status = None, "failed"
     labels = validated_intents(ai_labels)
-    if ai_status in {"gemini", "ollama"} and labels:
-        labels = list(dict.fromkeys(labels + detect_intents(full_request)))
+    if ai_status in {"groq"} and labels:
+        # Successful model decisions must not be broadened by negated keywords.
         mode = ai_status
     else:
+        from ...core.config import get_settings
+        settings=get_settings()
+        if settings.agentic_enabled and settings.llm_provider=='groq' and settings.groq_api_key:
+            return {'labels':[], 'mode':'ai-unavailable', 'warnings':['AI routing was unavailable; no keyword or template fallback was used.']}
         labels = detect_intents(full_request)
         mode = "rule-based-demo"
     warning = _llm_warning(ai_status)
@@ -339,7 +354,7 @@ def _route_next(state: OwnerRequestState) -> str:
 
 
 def _clarify(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext]) -> dict:
-    if state.get("action_ambiguous") or state["pending_action"] in {"ship", "price_change"} or (
+    if state.get('mode')=='ai-unavailable' or state.get("action_ambiguous") or state["pending_action"] in {"ship", "price_change"} or (
             state["pending_action"] == "refund" and _ORDER_ID.findall(state["full_request"])):
         # A corrected command must not inherit a stale/invalid business target.
         clear_pending(runtime.context["db"], {
@@ -350,7 +365,9 @@ def _clarify(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext]) ->
             "_id": state["session_id"], "owner_id": runtime.context["owner_id"],
             "pending_request": state.get("pending_request"),
         }, state["full_request"])
-    if state.get("action_ambiguous"):
+    if state.get('mode')=='ai-unavailable':
+        reply = "AI routing is temporarily unavailable. Please retry your question. No template answer was substituted."
+    elif state.get("action_ambiguous"):
         reply = "Please send one business action per chat request. Nothing was changed."
     elif state["pending_action"] == "refund":
         reply = "Which eligible saved order ID should I use for the refund approval request? No refund was processed."
@@ -380,6 +397,7 @@ def _run_domain(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext],
     timings = dict(state.get("agent_timings") or {})
     displayed_risk_order_ids: list[str] = []
     started = monotonic()
+    catalogue_reasoning = None
     for label in state["meaningful"]:
         agent = _HANDLERS[label]
         if agent.CODE != code:
@@ -388,8 +406,33 @@ def _run_domain(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext],
             errors[label] = f"{agent.LABEL} (disabled)"
             continue
         try:
-            result = agent.handle(runtime.context["db"], runtime.context["owner_id"],
-                                  label, state["full_request"])
+            from .owner_agent import answer as reason_over_tools
+            reasoning = (catalogue_reasoning if catalogue_reasoning is not None and label in ('products','stock') else
+                         reason_over_tools(runtime.context['db'],runtime.context['owner_id'],
+                         code,label,state['full_request'],state.get('conversation_context',[]))
+                         if not state.get('pending_action') else None)
+            if reasoning and reasoning.get('reasoning_provider')=='groq' and reasoning['status']=='completed':
+                state['mode']='groq'
+            if reasoning and reasoning.get('generative_catalogue'):
+                catalogue_reasoning=reasoning
+            if reasoning and reasoning['status'] in ('completed','clarification'):
+                result = reasoning['reply']
+                if reasoning['status']=='clarification':
+                    state['agent_clarifications']=list(state.get('agent_clarifications',[]))+[label]
+                    save_pending(runtime.context['db'],{'_id':state['session_id'],'owner_id':runtime.context['owner_id']},state['original_message'])
+                if label=='orders' and reasoning.get('displayed_risk_order_ids'):
+                    result=customer_commerce.OrderAnswer(result,reasoning['displayed_risk_order_ids'])
+            elif reasoning and reasoning['status']=='handover':
+                result = "I couldn't complete the AI analysis for this question. Please retry; I haven't substituted a catalogue listing."
+            else:
+                result = agent.handle(runtime.context["db"], runtime.context["owner_id"],
+                                      label, state["full_request"])
+            if reasoning:
+                traces=dict(state.get('agent_traces') or {})
+                traces[label]={'status':reasoning['status'],'tools':reasoning.get('trace',[])}
+                state['agent_traces']=traces
+                if reasoning['status']=='handover':
+                    state['warnings']=list(state.get('warnings',[]))+['Specialist AI analysis was unavailable; no template answer was substituted.']
             if isinstance(result, str) and result.strip():
                 results[label] = str(result)
                 successful.append(label)
@@ -411,8 +454,9 @@ def _run_domain(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext],
             # Internal database/provider exceptions must not reach the owner.
             errors[label] = f"{agent.LABEL} (failed)"
     timings[code] = round((monotonic() - started) * 1000, 2)
-    update = {"agent_results": results, "agent_errors": errors,
-              "successful_intents": successful, "agent_timings": timings}
+    update = {"mode":state.get("mode","rule-based-demo"),"agent_results": results, "agent_errors": errors,
+              "successful_intents": successful, "agent_timings": timings,
+              "agent_traces":state.get('agent_traces',{}),"agent_clarifications":state.get('agent_clarifications',[]),"warnings":state.get('warnings',[])}
     if code == customer_commerce.CODE:
         update["displayed_risk_order_ids"] = displayed_risk_order_ids
     return update
@@ -516,7 +560,7 @@ def _compose(state: OwnerRequestState) -> dict:
     results_by_intent = state.get("agent_results") or {}
     errors = state.get("agent_errors") or {}
     successful = set(state.get("successful_intents") or [])
-    results = [results_by_intent[label] for label in state["meaningful"] if label in results_by_intent]
+    results = list(dict.fromkeys(results_by_intent[label] for label in state["meaningful"] if label in results_by_intent))
     unavailable = [errors[label] for label in state["meaningful"] if label in errors]
     routed_agents: list[str] = []
     for label in state["meaningful"]:
@@ -536,9 +580,10 @@ def _compose(state: OwnerRequestState) -> dict:
     )
     response = {
         "conversation_id": state["session_id"], "reply": reply,
-        "routed_agents": routed_agents, "needs_clarification": False,
+        "routed_agents": routed_agents, "needs_clarification": bool(state.get('agent_clarifications')),
         "mode": state["mode"], "routing_seconds": state["routing_seconds"],
         "warnings": state["warnings"], "approval_request_id": approval_id,
+        "agent_traces":state.get('agent_traces',{}),
         "displayed_risk_order_ids": (
             list(state.get("displayed_risk_order_ids") or [])
             if "orders" in results_by_intent and "orders" in successful
@@ -546,7 +591,7 @@ def _compose(state: OwnerRequestState) -> dict:
             not in {"edit", "reject"} else []
         ),
     }
-    status = "partial" if unavailable else ("pending_approval" if approval_id else "completed")
+    status = "clarification_pending" if state.get('agent_clarifications') else ("partial" if unavailable else ("pending_approval" if approval_id else "completed"))
     return {"response": response, "status": status}
 
 

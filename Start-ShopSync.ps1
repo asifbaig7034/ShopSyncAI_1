@@ -3,6 +3,8 @@ param([switch]$SkipRuntimeSetup, [switch]$Https)
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
+# Do not let an older terminal's provider setting override this Groq-only app.
+$env:LLM_PROVIDER = 'groq'
 $dataRoot = Join-Path $projectRoot 'data'
 New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
 $pythonExe = Join-Path $projectRoot '.venv\Scripts\python.exe'
@@ -29,7 +31,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'frontend\node_modules\
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $projectRoot '.env'))) {
-    & $pythonExe -c "from pathlib import Path; import secrets; from cryptography.fernet import Fernet; template=Path('.env.example').read_text(encoding='utf-8'); template=template.replace('CHANGE_ME_TO_A_LONG_RANDOM_LOCAL_TOKEN',secrets.token_urlsafe(32)); replacements={'MONGODB_URI=':'MONGODB_URI=mongodb://127.0.0.1:27017/?directConnection=true','LLM_PROVIDER=gemini':'LLM_PROVIDER=ollama','SMTP_HOST=':'SMTP_HOST=127.0.0.1','INTEGRATION_ENCRYPTION_KEY=':'INTEGRATION_ENCRYPTION_KEY='+Fernet.generate_key().decode()}; lines=[replacements.get(line,line) for line in template.splitlines()]; Path('.env').write_text('\n'.join(lines)+'\n',encoding='utf-8')"
+    & $pythonExe -c "from pathlib import Path; import secrets; from cryptography.fernet import Fernet; template=Path('.env.example').read_text(encoding='utf-8'); template=template.replace('CHANGE_ME_TO_A_LONG_RANDOM_LOCAL_TOKEN',secrets.token_urlsafe(32)); replacements={'MONGODB_URI=':'MONGODB_URI=mongodb://127.0.0.1:27017/?directConnection=true','SMTP_HOST=':'SMTP_HOST=127.0.0.1','INTEGRATION_ENCRYPTION_KEY=':'INTEGRATION_ENCRYPTION_KEY='+Fernet.generate_key().decode()}; lines=[replacements.get(line,line) for line in template.splitlines()]; Path('.env').write_text('\n'.join(lines)+'\n',encoding='utf-8')"
     Assert-ExitCode 'Private local configuration creation'
     Write-Host 'Created private local configuration; existing configuration is preserved on later starts.'
 }
@@ -38,14 +40,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'frontend\.env.local'))
 }
 
 if (-not $SkipRuntimeSetup) {
-    $configuredModel = & $pythonExe -c "from backend.app.core.config import get_settings; print(get_settings().ollama_model)"
-    Assert-ExitCode 'Local model configuration'
-    & $pythonExe -m backend.scripts.local_runtime start --model $configuredModel
-    Assert-ExitCode 'Database and AI setup'
+    & $pythonExe -m backend.scripts.local_runtime start
+    Assert-ExitCode 'Database setup'
     & $pythonExe -m backend.scripts.migrate_order_ledger
     Assert-ExitCode 'Legacy order migration'
-    & $pythonExe -m backend.scripts.warm_ollama
-    Assert-ExitCode 'Real local AI warmup'
 }
 
 function Get-LocalResponse([string]$Url) {

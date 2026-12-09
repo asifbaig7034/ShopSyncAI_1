@@ -71,6 +71,7 @@ class OwnerChatResponse(BaseModel):
     needs_clarification: bool = False
     mode: str
     routing_seconds: float = Field(ge=0)
+    agent_traces: dict = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     approval_request_id: str | None = None
     pending_review: AgentPendingReview | None = None

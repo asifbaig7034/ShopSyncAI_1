@@ -440,3 +440,14 @@ export function editOrderDraft(token, orderId, body) {
 export function sendOrderAction(token, path, body = {}) {
   return request(path, token, { method: 'POST', body: JSON.stringify(body) });
 }
+
+export const getTcsStatus = (token) => request('/api/integrations/tcs/status', token);
+export const bookTcsOrder = (token, id, payload) => request(`/api/orders/${encodeURIComponent(id)}/tcs/book`, token, {method: 'POST', body: JSON.stringify(payload)});
+export const trackTcsOrder = (token, id) => request(`/api/orders/${encodeURIComponent(id)}/tcs/track`, token);
+export const cancelTcsOrder = (token, id) => request(`/api/orders/${encodeURIComponent(id)}/tcs/cancel`, token, {method: 'POST'});
+
+export const reconcileTcsOrder = (token, id) => request(`/api/orders/${encodeURIComponent(id)}/tcs/reconcile`, token, {method: 'POST'});
+
+export const connectSavedWhatsApp = (token) => request('/api/integrations/whatsapp/connect-saved', token, { method: 'POST' });
+
+export const resolveTcsCancellation = (token, id, payload) => request(`/api/orders/${encodeURIComponent(id)}/tcs/resolve-cancellation`, token, { method: 'POST', body: JSON.stringify(payload) });

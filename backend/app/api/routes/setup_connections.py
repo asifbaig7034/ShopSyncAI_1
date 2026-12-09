@@ -36,6 +36,35 @@ def connections(owner: dict = Depends(require_real_owner)):
     return {"items": [public_connection(owner, provider) for provider in PROVIDERS]}
 
 
+@router.post("/meta/discover")
+def discover_meta(request: Request, owner: dict = Depends(require_real_owner)):
+    """Use the private environment token; credentials never reach the browser."""
+    settings = get_settings()
+    token = settings.meta_access_token.get_secret_value().strip()
+    if not token:
+        raise HTTPException(503, "META_ACCESS_TOKEN is not configured on the server.")
+    try:
+        with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client:
+            response = client.get(f"https://graph.facebook.com/{settings.meta_graph_version}/me/accounts", params={"fields": "id,name,access_token,instagram_business_account{id,username}", "limit": 100}, headers={"Authorization": "Bearer " + token})
+        if response.status_code != 200:
+            raise HTTPException(422, "Meta refused account discovery. Check token validity and Page permissions.")
+        body = response.json()
+        pages = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(pages, list):
+            raise ValueError()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "Meta account discovery is unavailable.") from None
+    # Do not silently select an arbitrary business when several are accessible.
+    if len(pages) != 1:
+        return {"connected": [], "message": f"Found {len(pages)} accessible Pages. Use the existing Page connection form to select your business."}
+    page = pages[0]
+    page_token = page.get("access_token") or token
+    linked = [connect("facebook", Connect(mode="live", page_id=str(page["id"]), access_token=page_token), request, owner)]
+    if page.get("instagram_business_account"):
+        linked.append(connect("instagram", Connect(mode="live", page_id=str(page["id"]), access_token=page_token), request, owner))
+    return {"connected": linked, "message": "Accessible business accounts connected with encrypted server credentials."}
+
+
 @router.post("/{provider}")
 def connect(provider: Provider, payload: Connect, request: Request, owner: dict = Depends(require_real_owner)):
     settings = get_settings()

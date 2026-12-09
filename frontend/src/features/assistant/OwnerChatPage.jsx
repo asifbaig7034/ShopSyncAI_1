@@ -101,6 +101,8 @@ function historyToMessages(history) {
 
 function modeLabel(mode) {
   if (mode === 'gemini') return 'Gemini AI';
+  if (mode === 'hybrid-ai') return 'Gemini AI · local routing';
+  if (mode === 'ai-unavailable') return 'AI temporarily unavailable';
   if (mode === 'ollama') return 'Local Ollama AI';
   if (mode === 'owner-command') return 'Owner action';
   if (mode === 'owner-chat-customer') return 'Customer & Commerce';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  changeOwnerPassword, connectWhatsApp, disconnectWhatsApp, getOwnerSettings, getOwnerSettingsAudit,
+  changeOwnerPassword, connectSavedWhatsApp, connectWhatsApp, disconnectWhatsApp, getOwnerSettings, getOwnerSettingsAudit,
   getWhatsAppStatus, getWhatsAppReadiness, getSafepaySandboxStatus,
   updateOwnerSettings, verifyWhatsApp,
   connectWhapi, configureWhapiWebhook, disconnectWhapi, getWhapiReadiness,
@@ -561,6 +561,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
 
       <section className="settings-section settings-fields" aria-labelledby="whatsapp-settings-title">
         <h3 id="whatsapp-settings-title">WhatsApp Business API</h3>
+        <button className="button button--secondary" type="button" disabled={controlBusy} onClick={async () => { setWhatsAppBusy(true); setWhatsAppError(''); try { await connectSavedWhatsApp(token); setWhatsAppReload(value => value + 1); } catch (error) { setWhatsAppError(error.message); } finally { setWhatsAppBusy(false); } }}>Verify WhatsApp using saved server credentials</button>
         <p className="settings-help">Verify access to your WhatsApp Business Account and phone number. Live customer messaging requires a signed public HTTPS webhook, Meta messaging permissions and private server configuration; this read-access check alone does not enable sending.</p>
         {whatsAppLoading ? <p className="loading" role="status">Loading WhatsApp status…</p> : <>
           {whatsApp && <p className="settings-channel-status" role="status"><strong>Status: </strong>{whatsApp.status === 'meta_read_verified' ? 'Meta read access last verified' : whatsApp.status === 'needs_attention' ? 'Verification needs attention' : 'Not connected'}{whatsApp.verified_name ? ` · ${whatsApp.verified_name}` : ''}{whatsApp.display_phone_number ? ` · ${whatsApp.display_phone_number}` : ''}{whatsApp.verified_at ? ` · Checked ${new Date(whatsApp.verified_at).toLocaleString()}` : ''}</p>}

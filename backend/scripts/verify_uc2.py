@@ -66,8 +66,8 @@ def _check(condition: bool, message: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify ShopSync AI UC-2 against a running local backend.")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="Local FastAPI address (default: %(default)s)")
-    parser.add_argument("--require-gemini", action="store_true", help="Fail unless the request was classified by live Gemini AI.")
-    parser.add_argument("--require-llm", action="store_true", help="Fail unless the configured Gemini or local Ollama model classified the request.")
+    parser.add_argument("--require-groq", action="store_true", help="Fail unless the request was classified by live Groq AI.")
+    parser.add_argument("--require-llm", action="store_true", help="Fail unless the configured Groq model classified the request.")
     args = parser.parse_args()
     url = args.base_url.rstrip("/")
     address = urlsplit(url)
@@ -86,9 +86,9 @@ def main() -> int:
 
         prompt = "Show products, stock and recent orders"
         provider = settings.llm_provider
-        if args.require_gemini:
-            _check(provider == "gemini", "LLM_PROVIDER=ollama is selected. Use --require-llm to verify local Ollama instead.")
-        chat_timeout = max(15, settings.ollama_timeout_seconds + 5) if provider == "ollama" else 15
+        if args.require_groq:
+            _check(provider == "groq", "LLM_PROVIDER=groq is selected. Use --require-llm to verify Groq instead.")
+        chat_timeout = max(15, settings.groq_timeout_seconds + 5) if provider == "groq" else 15
         chat = _request_json(url, "/api/owner/chat", token, {"message": prompt}, timeout=chat_timeout)
         expected_agents = {"customer_commerce", "inventory_logistics"}
         _check(expected_agents.issubset(set(chat.get("routed_agents") or [])), "Combined request did not route to both demo agents. Check synthetic seed data and agent settings.")
@@ -98,21 +98,21 @@ def main() -> int:
 
         mode = chat.get("mode")
         require_ai = (
-            args.require_llm or args.require_gemini or provider == "ollama"
-            or bool(settings.gemini_api_key and settings.gemini_synthetic_demo)
+            args.require_llm or args.require_groq or provider == "groq"
+            or bool(settings.groq_api_key)
         )
         if require_ai:
             warnings = "; ".join(chat.get("warnings") or [])
             _check(
                 mode == provider,
                 f"{provider} was selected/requested but backend used {mode!r}. {warnings} "
-                + ("Check docker compose ps, the Ollama model pull and backend restart."
-                   if provider == "ollama" else
-                   "Check Gemini key, project permissions, model and quota."),
+                + ("Check docker compose ps, the Groq model pull and backend restart."
+                   if provider == "groq" else
+                   "Check Groq key, project permissions, model and quota."),
             )
             print(f"PASS {provider} classified this fictional owner request.")
         else:
-            print("DEMO ONLY No live LLM checked: configure local Ollama or a working Gemini key; then re-run with --require-llm.")
+            print("DEMO ONLY No live LLM checked: configure Groq or a working Groq key; then re-run with --require-llm.")
 
         query = urlencode({"conversation_id": chat["conversation_id"]})
         history = _request_json(url, "/api/owner/chat/history?" + query, token)

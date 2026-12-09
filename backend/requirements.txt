@@ -10,3 +10,5 @@ pytest
 pwdlib[argon2]
 email-validator
 cryptography
+
+langchain-groq>=1,<2

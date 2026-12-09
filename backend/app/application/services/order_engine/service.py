@@ -596,6 +596,8 @@ def order_view(db, order_id, requester_phone=None):
     session = db.execute(
         "SELECT status FROM safepay_sandbox_sessions WHERE order_id=?", (order_id,)
     ).fetchone()
+    shipment = db.execute("SELECT reference,status,consignment,updated_at FROM courier_shipments WHERE order_id=?", (order_id,)).fetchone()
+    result["courier_shipment"] = dict(shipment) if shipment else None
     result["safepay_checkout"] = {"status": session["status"]} if session else None
     return result
 
@@ -1059,6 +1061,9 @@ def _cancel(db, order_id, actor, requester_phone=None):
     order = order_view(db, order_id, requester_phone)
     if requester_phone is not None and order["payment_method"] in ("SANDBOX_CARD", "SAFEPAY_SANDBOX"):
         raise OrderError("Only the owner can cancel a test payment order.", 403)
+    shipment = order.get("courier_shipment")
+    if shipment and shipment["status"] != "CANCELLED":
+        raise OrderError("Cancel or resolve the TCS shipment before cancelling this order.", 409)
     if order["status"] == "CANCELLED":
         return order
     if order["status"] not in ("DRAFT", "RISK_HOLD", "CONFIRMED") or order["shipped_at"]:
@@ -1202,6 +1207,10 @@ def _request_return(db, order_id, kind, reason, actor, requester_phone=None, *, 
     order = order_view(db, order_id, requester_phone)
     if order["status"] not in ("CONFIRMED", "SHIPPED"):
         raise OrderError("Only confirmed or shipped orders qualify.", 409)
+    if (order["status"] == "CONFIRMED" and order.get("courier_shipment")
+            and order["courier_shipment"]["status"] != "CANCELLED"):
+        raise OrderError("Cancel the unshipped TCS booking before requesting a return or refund.", 409)
+
     if order["payment_method"] == "SAFEPAY_SANDBOX" and order["payment_status"] != "PAID_SAFEPAY_TEST":
         raise OrderError("A Safepay test payment is needed before a return or refund request.", 409)
     existing = order["return_request"]
@@ -1501,3 +1510,72 @@ def chat(message_id, phone, text, name="", live=False, *, policy=None,
         if live and queue_outbound:
             queue_message(db, phone, reply)
         return reply
+
+
+
+def reserve_tcs_booking(order_id):
+    """Persist intent before a network call; concurrent/replayed calls cannot book again."""
+    with transaction() as db:
+        order=order_view(db,order_id)
+        if order["courier_shipment"]:
+            raise OrderError("A TCS attempt already exists. Track it or check the merchant portal; do not book twice.",409)
+        if order["status"] != "CONFIRMED" or order.get("return_request"):
+            raise OrderError("TCS booking requires a confirmed order without a return request.",409)
+        if order["payment_method"] != "COD":
+            raise OrderError("This production TCS COD integration accepts COD orders only.",409)
+        db.execute("INSERT INTO courier_shipments VALUES(?,?,?,?,?)",(order_id,order_id,"BOOKING",None,now()))
+        db.execute("UPDATE orders SET status='SHIPMENT_PENDING',updated_at=? WHERE id=?",(now(),order_id))
+        log(db,order_id,"owner","tcs_booking_requested")
+        return order
+
+
+def finish_tcs_booking(order_id,consignment=None):
+    with transaction() as db:
+        order=order_view(db,order_id)
+        shipment=order["courier_shipment"]
+        if not shipment or shipment["status"] not in ("BOOKING", "UNCERTAIN") or shipment["consignment"]:
+            raise OrderError("TCS attempt cannot be changed automatically.",409)
+        state="BOOKED" if consignment else "UNCERTAIN"
+        db.execute("UPDATE courier_shipments SET status=?,consignment=?,updated_at=? WHERE order_id=?",(state,consignment,now(),order_id))
+        if consignment:
+            db.execute("UPDATE orders SET status='CONFIRMED',updated_at=? WHERE id=?",(now(),order_id))
+        log(db,order_id,"owner","tcs_booking_"+state.lower())
+        return order_view(db,order_id)
+
+
+def reserve_tcs_cancel(order_id):
+    with transaction() as db:
+        order=order_view(db,order_id)
+        shipment=order["courier_shipment"]
+        if not shipment or shipment["status"] != "BOOKED" or order["status"] != "CONFIRMED":
+            raise OrderError("Only an unshipped, confirmed TCS booking can be cancelled here.",409)
+        db.execute("UPDATE courier_shipments SET status='CANCELLING',updated_at=? WHERE order_id=?",(now(),order_id))
+        db.execute("UPDATE orders SET status='SHIPMENT_PENDING',updated_at=? WHERE id=?",(now(),order_id))
+        return shipment["consignment"]
+
+
+def finish_tcs_cancel(order_id,confirmed=False,rejected=False):
+    with transaction() as db:
+        state="CANCELLED" if confirmed else ("BOOKED" if rejected else "UNCERTAIN")
+        db.execute("UPDATE courier_shipments SET status=?,updated_at=? WHERE order_id=? AND status='CANCELLING'",(state,now(),order_id))
+        if confirmed or rejected:
+            db.execute("UPDATE orders SET status='CONFIRMED',updated_at=? WHERE id=?",(now(),order_id))
+        log(db,order_id,"owner","tcs_cancellation_"+state.lower())
+        return order_view(db,order_id)
+
+
+
+def resolve_tcs_cancellation(order_id,outcome,evidence):
+    with transaction() as db:
+        order=order_view(db,order_id)
+        shipment=order.get("courier_shipment")
+        if (not shipment or shipment["status"] not in ("UNCERTAIN","CANCELLING")
+                or not shipment["consignment"] or order["status"] != "SHIPMENT_PENDING"):
+            raise OrderError("No uncertain TCS cancellation is awaiting resolution.",409)
+        if outcome not in ("active","cancelled") or not 10 <= len(evidence.strip()) <= 500:
+            raise OrderError("Confirm the TCS portal outcome and record the verification evidence.")
+        state="CANCELLED" if outcome=="cancelled" else "BOOKED"
+        db.execute("UPDATE courier_shipments SET status=?,updated_at=? WHERE order_id=?",(state,now(),order_id))
+        db.execute("UPDATE orders SET status='CONFIRMED',updated_at=? WHERE id=?",(now(),order_id))
+        log(db,order_id,"owner","tcs_cancellation_manually_resolved",outcome=outcome,evidence=evidence.strip())
+        return order_view(db,order_id)

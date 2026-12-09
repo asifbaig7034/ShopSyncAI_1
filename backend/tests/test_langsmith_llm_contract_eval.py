@@ -14,7 +14,7 @@ class LlmContractsEvaluationTests(unittest.TestCase):
             ev.run_group({"group": "../../bad"})
         with patch.object(ev.safety, "run_group", side_effect=RuntimeError("fake")):
             with self.assertRaises(RuntimeError):
-                ev.run_group({"group": "owner_gemini_contracts"})
+                ev.run_group({"group": "owner_groq_contracts"})
         self.assertEqual(ev.safety.GROUPS, original)
 
     def test_group_uses_exact_test_module_and_restores_mapping(self):
@@ -23,7 +23,7 @@ class LlmContractsEvaluationTests(unittest.TestCase):
             self.assertEqual(ev.safety.GROUPS[inputs["group"]], "backend/tests/test_uc02_ollama.py")
             return {"group_passed": True, "counts": {"passed": 14}}
         with patch.object(ev.safety, "run_group", side_effect=fake_run):
-            self.assertTrue(ev.run_group({"group": "owner_ollama_contracts"})["group_passed"])
+            self.assertTrue(ev.run_group({"group": "owner_compatibility_contracts"})["group_passed"])
         self.assertEqual(ev.safety.GROUPS, original)
 
     def test_local_report_counts_failures(self):

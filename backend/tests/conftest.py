@@ -21,9 +21,8 @@ def demo(monkeypatch, tmp_path):
     monkeypatch.setenv("SHOPSYNC_DB", str(tmp_path / "orders.sqlite3"))
     monkeypatch.setenv("MONGODB_URI", "")
     # Override any real .env value: tests must never make paid or unpaid API calls.
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("GEMINI_API_KEY", "")
-    monkeypatch.setenv("GEMINI_SYNTHETIC_DEMO", "false")
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    monkeypatch.setenv("GROQ_API_KEY", "")
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
     get_settings.cache_clear()

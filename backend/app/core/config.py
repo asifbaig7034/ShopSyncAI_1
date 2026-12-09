@@ -1,6 +1,7 @@
 """Server-side configuration. No provider token is placed in the React bundle."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -8,26 +9,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(Path(__file__).resolve().parents[3] / ".env", Path(__file__).resolve().parents[2] / ".env"), env_file_encoding="utf-8", extra="ignore")
 
     demo_mode: bool = True
     shopsync_demo_owner_token: str = ""
     mongodb_uri: str | None = None
     mongodb_db: str = "shopsync_ai"
     frontend_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
-    # Only one provider handles a request. Ollama runs locally and needs no key.
-    llm_provider: Literal["gemini", "ollama"] = "gemini"
-    ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen2.5:0.5b"
-    ollama_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
-    customer_ollama_model: str = "qwen2.5:1.5b"
+    llm_provider: Literal["groq"] = "groq"
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+    agentic_enabled: bool = True
+    agent_customer_budget_seconds: float = Field(default=9.0, ge=1.0, le=9.0)
     customer_intent_timeout_seconds: float = Field(default=8.0, ge=0.5, le=8.0)
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.5-flash-lite"
-    gemini_synthetic_demo: bool = False
-    # Classifying a real request can take longer than the three-second SRS
-    # routing target. Keep an explicit bound and report slow routing to Owner.
-    gemini_classify_timeout_seconds: float = Field(default=8.0, ge=1.0, le=30.0)
+    agent_routing_budget_seconds: float = Field(default=5.0, ge=1.0, le=10.0)
+    agent_owner_budget_seconds: float = Field(default=35.0, ge=1.0, le=60.0)
     # External LangSmith traces are optional. The owner graph hides run inputs,
     # outputs and metadata so tracing never needs raw customer/order data.
     langsmith_tracing: bool = False
@@ -46,6 +43,15 @@ class Settings(BaseSettings):
     # invalid key blocks connection writes; GET/DELETE remain available.
     integration_encryption_key: SecretStr = SecretStr("")
     meta_graph_version: str = Field(default="v26.0", pattern=r"^v[0-9]{1,3}\.[0-9]{1,2}$")
+    meta_access_token: SecretStr = SecretStr("")
+    tcs_client_key: SecretStr = SecretStr("")
+    tcs_username: str = ""
+    tcs_password: SecretStr = SecretStr("")
+    tcs_cost_center_code: str = ""
+    tcs_origin_city: str = ""
+    whatsapp_waba_id: str = ""
+    whatsapp_phone_number_id: str = ""
+
     # UC-3 live messaging is opt-in. Verify incoming Meta signatures and the
     # configured number before any inbound message reaches the owner inbox.
     whatsapp_live_enabled: bool = False

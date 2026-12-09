@@ -137,13 +137,18 @@ def send(db, account: dict, text: str, external_id: str, *, kind: str) -> dict:
         elif chat.HUMAN_INTENT.search(clean):
             chat._handover(db, owner_id, cid, "Needs owner approval: customer requested a person",
                            reply_id, language, _ACK[language])
+        elif (agent_result := chat._try_customer_agent(db,owner,doc,clean,inbound_id,language,session=account)) is not None:
+            if agent_result['status']=='handover' or agent_result.get('needs_owner_review'):
+                chat._handover(db,owner_id,cid,'Customer agent needs owner assistance',reply_id,language,agent_result['reply'])
+            else:
+                chat._append(db,owner_id,cid,chat._message(reply_id,'assistant',agent_result['reply']),expected_mode='bot')
         else:
             # The optional local model receives only approved generic vocabulary.
             # Prices, stock and answer text come solely from owner-scoped data.
             intent, language, model_status = chat._customer_hint(clean, language)
             db.conversations.update_one({"_id": cid, "owner_id": owner_id},
                                         {"$set": {"language": language,
-                                                  "ai_mode": "ollama" if model_status == "classified"
+                                                  "ai_mode": "groq" if model_status == "classified"
                                                              else "local_rules"}})
             if clean.casefold() in ("hello", "hi", "hey", "salam", "assalam o alaikum", "سلام", "السلام علیکم"):
                 answer, reason = chat.TEXT["greeting"][language], ""

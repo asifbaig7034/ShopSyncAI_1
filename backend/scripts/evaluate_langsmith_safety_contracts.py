@@ -83,7 +83,7 @@ def _environment(temp_dir: Path) -> dict[str, str]:
         'PYTHONNOUSERSITE': '1', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD': '1',
         'SHOPSYNC_EVAL_RESULT': str(temp_dir / 'pytest-result.json'),
         'DEMO_MODE': 'true', 'SHOPSYNC_DB': str(temp_dir / 'order-ledger.sqlite3'),
-        'LLM_PROVIDER': 'gemini', 'GEMINI_API_KEY': '', 'GEMINI_SYNTHETIC_DEMO': 'false',
+        'LLM_PROVIDER': 'groq', 'GROQ_API_KEY': '',
         'LANGSMITH_TRACING': 'false', 'LANGSMITH_API_KEY': '',
         'WHATSAPP_LIVE_ENABLED': 'false', 'SAFEPAY_SANDBOX_ENABLED': 'false',
         'SMTP_HOST': '', 'MONGODB_URI': '',

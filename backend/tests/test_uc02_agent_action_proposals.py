@@ -91,7 +91,7 @@ def test_business_action_validation_skips_llm_but_read_only_still_uses_it(demo, 
 
     def classify(message):
         llm_calls.append(message)
-        return ["stock"], "ollama"
+        return ["stock"], "groq"
 
     monkeypatch.setattr(coordinator, "classify_owner_request", classify)
     missing_id = client.post("/api/owner/chat", headers=headers, json={
@@ -116,7 +116,7 @@ def test_business_action_validation_skips_llm_but_read_only_still_uses_it(demo, 
     read_only = client.post("/api/owner/chat", headers=headers,
                             json={"message": "Show stock"})
     assert read_only.status_code == 200, read_only.text
-    assert read_only.json()["mode"] == "ollama"
+    assert read_only.json()["mode"] == "groq"
     assert llm_calls == ["Show stock"]
 
 

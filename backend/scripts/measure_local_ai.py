@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from time import perf_counter
 from backend.app.application.services.customer_intent import classify_intent_language
-from backend.app.infrastructure.integrations.ollama import classify_local_request
+from backend.app.infrastructure.integrations.llm import classify_owner_request as classify_local_request
 from backend.scripts.warm_ollama import warm_model
 
 CASES = [
@@ -25,7 +25,7 @@ if __name__ == "__main__":
         started = perf_counter()
         labels, mode = classify_local_request(text)
         seconds = perf_counter() - started
-        results.append({"kind": "owner", "passed": mode == "ollama" and set(labels or []) == expected and seconds <= 3, "mode": mode, "seconds": round(seconds, 3), "labels": labels})
+        results.append({"kind": "owner", "passed": mode == "groq" and set(labels or []) == expected and seconds <= 3, "mode": mode, "seconds": round(seconds, 3), "labels": labels})
     for text, intent, language in CASES:
         started = perf_counter()
         actual_intent, actual_language, status = classify_intent_language(text, report_status=True)

@@ -25,6 +25,7 @@ def record_run(db, *, owner_id: str, conversation_id: str, request: str,
         "routed_agents": response["routed_agents"],
         "needs_clarification": response["needs_clarification"],
         "mode": response["mode"],
+        "agent_traces":response.get('agent_traces',{}),
         "approval_request_id": response.get("approval_request_id"),
         "created_at": created_at,
     }

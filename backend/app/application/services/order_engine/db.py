@@ -65,6 +65,10 @@ def initialize_connection(db):
     """Build the relational validation/query projection, without disk I/O."""
     if True:
         db.executescript("""
+        CREATE TABLE IF NOT EXISTS courier_shipments (
+          order_id TEXT PRIMARY KEY REFERENCES orders(id), reference TEXT NOT NULL UNIQUE,
+          status TEXT NOT NULL, consignment TEXT, updated_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY, sku TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
           price_cents INTEGER NOT NULL CHECK(price_cents >= 0),

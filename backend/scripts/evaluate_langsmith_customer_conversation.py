@@ -47,8 +47,8 @@ def run_case(inputs: dict) -> dict:
     from backend.app.core.config import get_settings
 
     with tempfile.TemporaryDirectory(prefix="shopsync-eval-") as temp, ExitStack() as stack:
-        stack.enter_context(patch.dict("os.environ", {"DEMO_MODE": "true", "LLM_PROVIDER": "gemini",
-            "GEMINI_API_KEY": "", "GEMINI_SYNTHETIC_DEMO": "false", "LANGSMITH_TRACING": "false",
+        stack.enter_context(patch.dict("os.environ", {"DEMO_MODE": "true", "LLM_PROVIDER": "groq",
+            "GROQ_API_KEY": "", "LANGSMITH_TRACING": "false",
             "SHOPSYNC_DB": str(Path(temp) / "orders.sqlite3"), "WHATSAPP_LIVE_ENABLED": "false",
             "MONGODB_URI": "", "SMTP_HOST": "", "SAFEPAY_SANDBOX_ENABLED": "false"}))
         get_settings.cache_clear()
