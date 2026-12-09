@@ -326,7 +326,7 @@ def _route(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext]) -> d
                        if pending_action in {"refund", "ship", "price_change"} and not multi_action
                        else (None, None))
     target_found = pending_action not in {"refund", "ship", "price_change"} or target is not None
-    needs_clarification = ((not meaningful and not outside)
+    needs_clarification = ((not meaningful and (not outside or set(state['labels']) == {'unsupported'}))
                            or multi_action or not target_found)
     if not needs_clarification:
         clear_pending(runtime.context["db"], {"_id": state["session_id"], "owner_id": runtime.context["owner_id"]})
@@ -376,7 +376,9 @@ def _clarify(state: OwnerRequestState, runtime: Runtime[OwnerRequestContext]) ->
     elif state["pending_action"] == "price_change":
         reply = "Use: Set price of product <saved product ID> to PKR 1,200.00. The price must be different and at most PKR 1,000,000.00."
     else:
-        reply = "Could you specify whether you need products, stock, shipment status, or recent orders?"
+        reply = ("How can I help you with your store? You can ask about products, stock, shipment status, "
+                 "or recent orders. For example: Show current stock, Which product is most expensive?, "
+                 "or Show recent orders. What would you like to check?")
     return {
         "response": {
             "conversation_id": state["session_id"], "reply": reply,

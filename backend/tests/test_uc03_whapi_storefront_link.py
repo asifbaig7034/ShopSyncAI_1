@@ -67,3 +67,24 @@ def test_public_link_requires_verified_whapi_phone_and_usable_credentials(demo, 
 
     assert client.delete("/api/integrations/whapi", headers=headers).status_code == 200
     assert client.get("/api/storefront").json()["whatsapp_chat"] == disconnected
+
+
+def test_public_link_supports_verified_meta_business_number(demo, monkeypatch):
+    client, db, _, _ = demo
+    _, owner_id = _owner(client)
+    key = Fernet.generate_key()
+    monkeypatch.setenv('INTEGRATION_ENCRYPTION_KEY', key.decode())
+    get_settings.cache_clear()
+    private = 'private-fake-meta-token-never-public'
+    record = {'owner_id': owner_id, 'channel': 'whatsapp'}
+    db.integration_connections.insert_one({**record, 'status': 'meta_read_verified',
+        'display_phone_number': '+92 (300) 123-4567', 'phone_number_id': '1429410410263181',
+        'token_ciphertext': Fernet(key).encrypt(private.encode()).decode()})
+    public = client.get('/api/storefront')
+    assert public.json()['whatsapp_chat'] == {'available': True, 'phone_number': '923001234567'}
+    assert private not in public.text and '1429410410263181' not in public.text
+    for values in ({'status':'needs_attention'},
+                   {'status':'meta_read_verified', 'display_phone_number':'javascript:alert(1)'},
+                   {'display_phone_number':'123'}):
+        db.integration_connections.update_one(record, {'$set':values})
+        assert client.get('/api/storefront').json()['whatsapp_chat']['available'] is False

@@ -342,3 +342,22 @@ def test_reopened_customer_thread_never_revives_old_reply_receipt(demo):
         client_request_id="reopen-owner-reply-new-001",
     )
     assert actions.sanitize_owner_chat_customer_result(db, str(owner["_id"]), new) is new
+
+
+def test_roman_urdu_pending_queries_show_only_unanswered_messages(demo):
+    client,db,owner,customer,_ = _owner_and_customer(demo)
+    oid=str(owner['_id'])
+    for cid,answered in [('a'*32,False),('b'*32,True)]:
+        messages=[{'id':'question-'+cid,'role':'customer','text':'When will my parcel arrive?'}]
+        if answered:messages.append({'id':'reply-'+cid,'role':'owner','text':'Tomorrow.'})
+        db.conversations.insert_one({'_id':cid,'owner_id':oid,'channel':'storefront',
+            'customer_name':'Buyer','messages':messages,'updated_at':datetime.now(timezone.utc)})
+    for text in ('kon sii query abhi pending hy ?', 'Which customer questions are pending?', 'pending queries'):
+        result=actions.try_owner_customer_action(db,owner,None,text)
+        assert result is not None
+        assert 'Pending customer queries' in result['reply']
+        assert [r['conversation_id'] for r in result['customer_cases']]==['a'*32]
+        assert result['customer_cases'][0]['status']=='needs_reply'
+    db.conversations.update_one({'_id':'a'*32},{'$push':{'messages':{'id':'done','role':'owner','text':'Answered'}}})
+    result=actions.try_owner_customer_action(db,owner,None,'kon sii query abhi pending hy ?')
+    assert result['customer_cases']==[] and 'No pending' in result['reply']

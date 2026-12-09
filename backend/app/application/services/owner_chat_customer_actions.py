@@ -42,9 +42,10 @@ _COMPLAINT = re.compile(r"\b(?:complain(?:t|ts|s)?|complaims?|shikayat(?:ein|en|
 _QUERY = re.compile(r"\b(?:quer(?:y|ies)|questions?|sawal|sawaal|customer\s+messages?)\b|سوال(?:ات)?", re.I)
 _SHOW = re.compile(
     r"\b(?:show|list|display|what|which|tell|mujhe|dikhao|dikha[oy]?|dikhyo|batao|bata[oy]?|"
-    r"kitn(?:a|i|e)|how\s+many|kya|kia|aayi|ayi|received|latest|new)\b|"
+    r"kitn(?:a|i|e)|kon|kaun|kons[ai]|kauns[ai]|kaunsi|how\s+many|kya|kia|aayi|ayi|received|latest|new)\b|"
     r"دکھا|بتا|کیا|کتن", re.I,
 )
+_PENDING_QUERY = re.compile(r"\b(?:pending|unanswered|awaiting\s+(?:a\s+)?reply|needs?\s+(?:a\s+)?reply)\b", re.I)
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9_-]{8,100}$")
 _MAX_CASES = 8
 
@@ -127,7 +128,7 @@ def _list_complaints(db, owner: dict, owner_chat_id: str) -> dict:
                      routed=["customer_commerce"])
 
 
-def _list_queries(db, owner: dict, owner_chat_id: str) -> dict:
+def _list_queries(db, owner: dict, owner_chat_id: str, *, pending_only: bool = False) -> dict:
     owner_id = str(owner["_id"])
     cases = []
     for doc in db.conversations.find({
@@ -150,6 +151,8 @@ def _list_queries(db, owner: dict, owner_chat_id: str) -> dict:
             continue  # Complaint cases have their own owner-chat command.
         answered = any(row.get("role") in ("assistant", "owner")
                        for row in messages[pos + 1:])
+        if pending_only and answered:
+            continue
         cases.append({
             "conversation_id": doc["_id"], "customer_message_id": message["id"],
             "category": "query", "status": "answered" if answered else "needs_reply",
@@ -160,9 +163,9 @@ def _list_queries(db, owner: dict, owner_chat_id: str) -> dict:
         if len(cases) >= _MAX_CASES:
             break
     if not cases:
-        return _response(owner_chat_id, "No saved customer queries were found.",
+        return _response(owner_chat_id, "No pending customer queries were found." if pending_only else "No saved customer queries were found.",
                          routed=["customer_commerce"])
-    lines = [f"Recent customer queries ({len(cases)} shown):"]
+    lines = [f"{'Pending' if pending_only else 'Recent'} customer queries ({len(cases)} shown):"]
     for row in cases:
         lines.append(f"{row['conversation_id']} · {row['customer_name']} "
                      f"({row['channel']}, {row['status']}): {row['text']}")
@@ -290,7 +293,7 @@ def try_owner_customer_action(db, owner: dict, conversation_id: str | None,
     contextual = _CONTEXT.fullmatch(message) if direct is None else None
     wants_reply = direct is not None or contextual is not None or bool(_REPLY_PREFIX.match(message))
     wants_complaints = bool(_COMPLAINT.search(message) and _SHOW.search(message))
-    wants_queries = bool(_QUERY.search(message) and _SHOW.search(message))
+    wants_queries = bool(_QUERY.search(message) and (_SHOW.search(message) or _PENDING_QUERY.search(message)))
     if not (wants_reply or wants_complaints or wants_queries):
         return None
     if owner.get("role") != "owner" or owner.get("demo") is not False:
@@ -327,7 +330,7 @@ def try_owner_customer_action(db, owner: dict, conversation_id: str | None,
                                 "As owner, you can still reply to an exact customer conversation ID."))
     if wants_complaints:
         return finish(_list_complaints(db, owner, owner_chat_id))
-    return finish(_list_queries(db, owner, owner_chat_id))
+    return finish(_list_queries(db, owner, owner_chat_id, pending_only=bool(_PENDING_QUERY.search(message))))
 
 
 def _scrub_response_case(response: dict, customer_conversation_id: str) -> dict:

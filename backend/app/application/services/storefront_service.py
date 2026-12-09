@@ -50,13 +50,23 @@ def _owner(db) -> dict | None:
 
 
 def _whatsapp_chat(db, owner: dict) -> dict:
-    """Publish only an active, decryptable Whapi channel's business number."""
-    status = whapi_integration_service.whapi_status(db, str(owner["_id"]), get_settings())
-    number = status.get("phone_number_id")
-    if (status.get("status") != "whapi_connected" or not isinstance(number, str)
-            or not re.fullmatch(r"[1-9][0-9]{7,14}", number)):
-        return {"available": False, "phone_number": None}
-    return {"available": True, "phone_number": number}
+    """Publish only the business number from a verified, usable connection."""
+    from . import integration_service
+    settings = get_settings()
+    status = whapi_integration_service.whapi_status(db, str(owner['_id']), settings)
+    number = status.get('phone_number_id')
+    if (status.get('status') == 'whapi_connected' and isinstance(number, str)
+            and re.fullmatch(r'[1-9][0-9]{7,14}', number)):
+        return {'available': True, 'phone_number': number}
+    meta = integration_service.whatsapp_status(db, str(owner['_id']), settings)
+    display = meta.get('display_phone_number')
+    if (meta.get('status') == 'meta_read_verified' and isinstance(display, str)
+            and re.fullmatch(r'\+?[0-9 ()-]+', display)):
+        number = re.sub(r'[^0-9]', '', display)
+        if re.fullmatch(r'[1-9][0-9]{7,14}', number):
+            return {'available': True, 'phone_number': number}
+    return {'available': False, 'phone_number': None}
+
 
 
 def public_catalog(db) -> dict:

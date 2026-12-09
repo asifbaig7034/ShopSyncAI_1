@@ -148,3 +148,17 @@ def test_history_returns_latest_100_records_in_chronological_order(demo):
     assert len(messages) == 100
     assert messages[0]["request"] == "request-005"
     assert messages[-1]["request"] == "request-104"
+
+
+def test_unclear_owner_message_offers_help_without_running_agents(demo,monkeypatch):
+    from backend.app.application.orchestrator import coordinator
+    client,db,sample,headers=demo
+    for labels in ([], ['unsupported']):
+        monkeypatch.setattr(coordinator,'classify_owner_request',lambda message:(labels,'groq'))
+        response=client.post('/api/owner/chat',headers=headers,json={'message':'umm hello?'})
+        assert response.status_code==200,response.text
+        body=response.json()
+        assert body['needs_clarification'] and not body['routed_agents']
+        assert 'How can I help' in body['reply']
+        assert 'Show current stock' in body['reply']
+        assert body.get('approval_request_id') is None
