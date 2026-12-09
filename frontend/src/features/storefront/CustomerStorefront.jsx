@@ -1,3 +1,4 @@
+import Brand from '../../components/Brand.jsx';
 import { useEffect, useRef, useState } from 'react';
 import ProductReviews from './ProductReviews.jsx';
 import './storefront.css';
@@ -118,7 +119,24 @@ function timeOf(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
+const SHOP_SECTIONS = ['storefront-products', 'customer-account', 'storefront-cart', 'storefront-orders', 'storefront-conversation'];
+const SHOP_SECTION_NAMES = { 'storefront-products': 'Products', 'customer-account': 'Your account', 'storefront-cart': 'Your cart', 'storefront-orders': 'Your orders', 'storefront-conversation': 'Messages' };
 export default function CustomerStorefront() {
+  const [shopSection, setShopSection] = useState(() => SHOP_SECTIONS.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'storefront-products');
+  function openShopSection(section) {
+    setShopSection(section);
+    window.location.hash = section;
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  }
+  useEffect(() => {
+    const sync = () => {
+      const hash = window.location.hash.slice(1);
+      if (SHOP_SECTIONS.includes(hash)) setShopSection(hash);
+      else if (hash.startsWith('storefront-product-')) setShopSection('storefront-products');
+    };
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
   const [catalogue, setCatalogue] = useState(null);
   const [catalogueError, setCatalogueError] = useState('');
   const [reviewRefreshRevision, setReviewRefreshRevision] = useState(0);
@@ -464,7 +482,7 @@ export default function CustomerStorefront() {
     setNote('');
     setError('');
     setNotice('Update the cart, delivery address or payment preference, then replace this draft. An earlier WhatsApp YES/NO will no longer apply.');
-    document.getElementById('storefront-cart')?.scrollIntoView({ behavior: 'smooth' });
+    openShopSection('storefront-cart');
   }
 
   function stopDraftEdit() {
@@ -571,7 +589,7 @@ export default function CustomerStorefront() {
 
   function promptSignIn(purpose = 'contact the owner and see your own history') {
     setAuthError(`Sign in or create an account to ${typeof purpose === 'string' ? purpose : 'contact the owner and see your own history'}.`);
-    document.getElementById('customer-account')?.scrollIntoView({ behavior: 'smooth' });
+    openShopSection('customer-account');
     window.setTimeout(() => emailInput.current?.focus(), 100);
   }
 
@@ -751,7 +769,7 @@ export default function CustomerStorefront() {
     if (!customer) { promptSignIn('ask the ShopSync AI assistant'); return; }
     setMessage(`Could you tell me more about ${product.name} (${product.sku})?`);
     pendingMessageId.current = '';
-    document.getElementById('storefront-conversation')?.scrollIntoView({ behavior: 'smooth' });
+    openShopSection('storefront-conversation');
     window.setTimeout(() => messageInput.current?.focus(), 100);
   }
 
@@ -841,7 +859,7 @@ export default function CustomerStorefront() {
         setNote(exactAttempt.body.note || '');
         setWhatsappOptIn(false);
         setNotice('WhatsApp confirmation is unavailable for this number. Your contact inquiry was saved, but no order was placed. Review the cart and choose browser checkout below.');
-        document.getElementById('storefront-cart')?.scrollIntoView({ behavior: 'smooth' });
+        openShopSection('storefront-cart');
         return;
       }
       if (browserCheckout && result.order) {
@@ -859,7 +877,7 @@ export default function CustomerStorefront() {
       setNotice(browserCheckout
         ? `Draft ${result.order?.id || ''} prepared. Review the saved summary in Your private orders and press Confirm order. Only a fraud score above the threshold requires owner approval.`
         : 'WhatsApp confirmation was requested. Check Your private orders for its delivery status; reply YES only after receiving and checking the latest message. Only a fraud score above the threshold requires owner approval.');
-      document.getElementById(browserCheckout ? 'storefront-orders' : 'storefront-conversation')?.scrollIntoView({ behavior: 'smooth' });
+      openShopSection(browserCheckout ? 'storefront-orders' : 'storefront-conversation');
     });
   }
 
@@ -931,30 +949,36 @@ export default function CustomerStorefront() {
   }
 
   return <div className="app-shell storefront-shell">
+    <a className="skip-link" href="#shop-content">Skip to main content</a>
     <header className="site-header storefront-header">
-      <a className="brand brand--logo" href="/" aria-label="ShopSync AI customer shop"><img src="/shopsync-logo.png" alt="ShopSync AI" /></a>
-      <nav className="storefront-nav" aria-label="Shop navigation">
-        <a href="#storefront-products">Products</a>
-        <a href="#customer-account">{customer ? 'Your account' : 'Optional sign in'}</a>
-        <a href="#storefront-cart">Your cart{selected.length ? ` (${selected.length})` : ''}</a>
-        <a href="#storefront-orders">Your orders</a>
-        <a href="#storefront-conversation">Messages</a>
-        <a href="/owner">Owner sign in</a>
+      <Brand />
+      <nav className="storefront-nav" aria-label="Shop navigation" onClick={event => {const link=event.target.closest('a');const section=link?.getAttribute('href')?.slice(1);if(SHOP_SECTIONS.includes(section)){event.preventDefault();openShopSection(section);}}}>
+        <a href="#storefront-products" aria-current={shopSection === 'storefront-products' ? 'page' : undefined}>Products</a>
+        <a href="#customer-account" aria-current={shopSection === 'customer-account' ? 'page' : undefined}>{customer ? 'Your account' : 'Sign in'}</a>
+        <a href="#storefront-cart" aria-current={shopSection === 'storefront-cart' ? 'page' : undefined}>Your cart{selected.length ? ` (${selected.length})` : ''}</a>
+        <a href="#storefront-orders" aria-current={shopSection === 'storefront-orders' ? 'page' : undefined}>Your orders</a>
+        <a href="#storefront-conversation" aria-current={shopSection === 'storefront-conversation' ? 'page' : undefined}>Messages</a>
+        <a href="/welcome">About ShopSync</a>
       </nav>
     </header>
 
-    <main className="storefront-main">
+    <main id="shop-content" className="storefront-main" data-section={shopSection}>
+      <div className="shop-context"><span>Customer shop <span aria-hidden="true">/</span> <strong>{SHOP_SECTION_NAMES[shopSection]}</strong></span>{shopSection !== 'storefront-products' && <button type="button" onClick={() => openShopSection('storefront-products')}>Continue shopping →</button>}</div>
       <section className="storefront-hero" aria-labelledby="storefront-heading">
         <div>
           <div className="eyebrow">CUSTOMER SHOP</div>
-          <h1 id="storefront-heading">{catalogue?.brand_name || 'Find what you need.'}</h1>
+          <span className="shop-brand-label">{catalogue?.brand_name || 'ShopSync AI'}</span><h1 id="storefront-heading">Good finds.<br />A simpler way to shop.</h1>
           <p>Browse products and build a cart without signing in. Sign in for private, multilingual help from ShopSync AI.</p>
           {whatsappChatNumber && <div className="storefront-hero__whatsapp">
             <a href={`https://wa.me/${whatsappChatNumber}`} target="_blank" rel="noopener noreferrer" aria-label={`Chat on WhatsApp with ${catalogue?.brand_name || 'ShopSync AI'} at +${whatsappChatNumber} (opens a new tab)`}>Chat on WhatsApp ↗</a>
             <small>Ask about products on WhatsApp. Opening this chat does not place or confirm an order.</small>
           </div>}
+          {!whatsappChatNumber && <div className="storefront-hero__whatsapp">
+            <button className="button button--secondary" type="button" disabled>Chat on WhatsApp</button>
+            <small>WhatsApp chat is unavailable until the shop connects its business number. You can use ShopSync AI below.</small>
+          </div>}
         </div>
-        <div className="storefront-hero__aside">Local preview · Confirm a browser checkout here, or reply YES to an available WhatsApp confirmation. Only orders above the fraud threshold need owner approval. No payment happens here.</div>
+        <div className="storefront-hero__aside"><span className="eyebrow">A LITTLE HELP, WHEN YOU NEED IT</span><h2>Find your next<br />favourite.</h2><p>Ask about a product, check availability, or get help from the shop.</p><a className="button button--primary" href="#storefront-conversation" onClick={event => {event.preventDefault();openShopSection('storefront-conversation');}}>Ask ShopSync AI →</a><small>Order confirmation and payment status are shown separately at checkout.</small></div>
       </section>
 
       {catalogueError && <div className="feature-error" role="alert">The shop is unavailable right now. {catalogueError} <button type="button" className="button button--quiet" onClick={refreshProducts}>Retry</button></div>}
@@ -1206,6 +1230,7 @@ export default function CustomerStorefront() {
         </section>
       </div>
     </main>
+    <footer className="product-footer"><Brand /><p>Products, people and orders. Connected.</p><nav aria-label="Footer"><a href="/welcome">About ShopSync</a><a href="/owner">Owner workspace</a><a href="/staff">Staff sign in</a></nav></footer>
     <dialog ref={previewDialog} className="storefront-photo-dialog" aria-label={selectedImage ? `${selectedImage.name} full picture` : 'Product picture'} onClose={() => setSelectedImage(null)} onClick={(event) => { if (event.target === event.currentTarget) previewDialog.current?.close(); }}>
       {selectedImage && <><button type="button" className="button button--quiet storefront-photo-dialog__close" onClick={() => previewDialog.current?.close()}>Close picture</button><img src={selectedImage.src} alt={`${selectedImage.name} full product picture`} /></>}
     </dialog>

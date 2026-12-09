@@ -49,6 +49,7 @@ function policyFromSettings(settings) {
 
 export default function SettingsPanel({ token, onProfileSaved, onSavingChange, onPasswordChanged }) {
   const [profile, setProfile] = useState(null);
+  const [settingsSection, setSettingsSection] = useState('business');
   const [agents, setAgents] = useState(null);
   const [policy, setPolicy] = useState(null);
   const [savedPolicy, setSavedPolicy] = useState(null);
@@ -473,12 +474,13 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
   if (!profile || !agents || !policy) return <div className="settings-panel"><p className="settings-message settings-message--error" role="alert">{error || 'Could not load settings.'}</p><button className="button button--secondary" type="button" onClick={() => { setError(''); setLoading(true); setReload((value) => value + 1); }}>Retry loading</button></div>;
 
   return (
-    <div className="settings-panel">
-      <p className="settings-lead">Manage your brand profile and the agents available for owner chat.</p>
+    <div className="settings-panel" data-settings-section={settingsSection}>
+      <p className="settings-lead">Your business profile, team and connected services. Choose a section to get started.</p>
+      <nav className="settings-local-nav" aria-label="Settings sections">{[['business','Business'],['agents','Agents'],['rules','Order rules'],['team','Team'],['security','Security'],['connections','Connections'],['history','History']].map(([id,label]) => <button key={id} type="button" aria-current={settingsSection === id ? 'page' : undefined} disabled={controlBusy} onClick={() => setSettingsSection(id)}>{label}</button>)}</nav>
       {error && <p className="settings-message settings-message--error" role="alert">{error}</p>}
       {success && <p className="settings-message settings-message--success" role="status">{success}</p>}
 
-      <form className="settings-section settings-fields" onSubmit={saveProfile}>
+      <form id="business-profile" className="settings-section settings-fields" data-setting-group="business" onSubmit={saveProfile}>
         <h3>Business profile</h3>
         <label htmlFor="brand-name">Brand name</label>
         <input id="brand-name" required minLength="2" maxLength="120" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} disabled={controlBusy} />
@@ -494,8 +496,8 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         <button className="button button--primary" type="submit" disabled={controlBusy}>{saving === 'profile' ? 'Saving…' : 'Save profile'}</button>
       </form>
 
-      <form className="settings-section" onSubmit={saveAgents}>
-        <h3>Available agents</h3>
+      <form className="settings-section" data-setting-group="agents" onSubmit={saveAgents}>
+        <h3 id="available-agents">Available agents</h3>
         <p className="settings-help">These switches control the two implemented read-only handlers. Other specialist agents will appear when they are implemented.</p>
         {AGENTS.map(({ id, name, description }) => (
           <label key={id} className="settings-agent">
@@ -507,8 +509,8 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         <button className="button button--primary" type="submit" disabled={controlBusy}>{saving === 'agents' ? 'Saving…' : 'Save agent settings'}</button>
       </form>
 
-      <form className="settings-section settings-fields" onSubmit={savePolicy}>
-        <h3>Order and stock rules</h3>
+      <form className="settings-section settings-fields" data-setting-group="rules" onSubmit={savePolicy}>
+        <h3 id="business-rules">Order and stock rules</h3>
         <label className="settings-agent"><span><strong>Review every order before booking</strong><small>Hold confirmed requests for your approval before reducing stock or recording a sale.</small></span><input type="checkbox" checked={policy.reviewAllOrders} onChange={(event) => setPolicy({ ...policy, reviewAllOrders: event.target.checked })} disabled={controlBusy} /></label>
         <p className="settings-help">Orders with a fraud score above the high-risk threshold wait for owner approval. Orders at or below it confirm after the customer or owner confirms the details. Return and refund requests still need your decision.</p>
         <div className="settings-field-row">
@@ -530,7 +532,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
       <StaffManagement token={token} />
       <ServiceConnections token={token} onChanged={() => setAuditReload((value) => value + 1)} />
 
-      <section className="settings-section" aria-labelledby="settings-audit-title">
+      <section className="settings-section" aria-labelledby="settings-audit-title" data-setting-group="history">
         <h3 id="settings-audit-title">Settings history</h3>
         <p className="settings-help">Recent profile, agent, rule and WhatsApp connection changes; passwords and access tokens are never shown here.</p>
         {auditLoading ? <p className="loading" role="status">Loading settings history…</p> : auditError ? <p className="settings-message settings-message--error" role="alert">{auditError}</p> : auditItems.length ? (
@@ -546,8 +548,8 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         <button className="button button--secondary" type="button" onClick={() => setAuditReload((value) => value + 1)} disabled={auditLoading || controlBusy}>Refresh history</button>
       </section>
 
-      <form className="settings-section settings-fields" onSubmit={submitPasswordChange}>
-        <h3>Change password</h3>
+      <form className="settings-section settings-fields" data-setting-group="security" onSubmit={submitPasswordChange}>
+        <h3 id="account-security">Change password</h3>
         <p className="settings-help">After changing it, all sessions end and you will sign in again.</p>
         {passwordError && <p className="settings-message settings-message--error" role="alert">{passwordError}</p>}
         <label htmlFor="current-password">Current password</label>
@@ -559,7 +561,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         <button className="button button--primary" type="submit" disabled={controlBusy}>{passwordBusy ? 'Changing…' : 'Change password'}</button>
       </form>
 
-      <section className="settings-section settings-fields" aria-labelledby="whatsapp-settings-title">
+      <section className="settings-section settings-fields" aria-labelledby="whatsapp-settings-title" data-setting-group="connections">
         <h3 id="whatsapp-settings-title">WhatsApp Business API</h3>
         <button className="button button--secondary" type="button" disabled={controlBusy} onClick={async () => { setWhatsAppBusy(true); setWhatsAppError(''); try { await connectSavedWhatsApp(token); setWhatsAppReload(value => value + 1); } catch (error) { setWhatsAppError(error.message); } finally { setWhatsAppBusy(false); } }}>Verify WhatsApp using saved server credentials</button>
         <p className="settings-help">Verify access to your WhatsApp Business Account and phone number. Live customer messaging requires a signed public HTTPS webhook, Meta messaging permissions and private server configuration; this read-access check alone does not enable sending.</p>
@@ -592,7 +594,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         </>}
       </section>
 
-      <section className="settings-section settings-fields" aria-labelledby="whapi-settings-title">
+      <section className="settings-section settings-fields" aria-labelledby="whapi-settings-title" data-setting-group="connections">
         <h3 id="whapi-settings-title">Whapi.Cloud (WhatsApp linked device)</h3>
         <p className="settings-help">Pair your business phone with a Whapi channel on its dashboard, then paste that channel's token here. The token and webhook secret stay encrypted on the backend; this is separate from the Meta connection above.</p>
         {whapiLoading ? <p className="loading" role="status">Checking Whapi channel…</p> : <>
@@ -641,7 +643,7 @@ export default function SettingsPanel({ token, onProfileSaved, onSavingChange, o
         </>}
       </section>
 
-      <section className="settings-section" aria-labelledby="safepay-settings-title">
+      <section className="settings-section" aria-labelledby="safepay-settings-title" data-setting-group="connections">
         <h3 id="safepay-settings-title">Safepay TEST MODE</h3>
         <p className="settings-help">Read-only sandbox checkout readiness. Test credentials and webhook secret stay on the backend; this status does not indicate a live payment account or a successful payment.</p>
         {safepayBusy ? <p className="loading" role="status">Checking test checkout…</p>

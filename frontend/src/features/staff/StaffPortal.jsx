@@ -1,3 +1,4 @@
+import Brand from '../../components/Brand.jsx';
 import { useEffect, useState } from 'react';
 import { staffAccount } from './staffClient.js';
 
@@ -98,9 +99,10 @@ export default function StaffPortal() {
     }
   }
 
-  return <div className="app-shell">
-    <header className="site-header"><a className="brand brand--logo" href="/" aria-label="ShopSync AI customer shop"><img src="/shopsync-logo.png" alt="ShopSync AI" /></a><span className="header-context">Staff workspace</span></header>
-    <main className="workspace">
+  return <div className={`app-shell staff-shell ${session ? 'staff-shell--active' : 'staff-shell--login'}`}>
+    <a className="skip-link" href="#staff-content">Skip to main content</a>
+    <header className="site-header"><Brand /><div className="site-header__links"><a href="/welcome">About ShopSync</a><a href="/owner">Owner sign in</a><span className="header-context">Staff workspace</span></div></header>
+    <main className="workspace" id="staff-content">
       <section className="intro"><div className="eyebrow">LIMITED STAFF ACCESS</div><h1>{session ? `Welcome, ${session.staff.name}.` : 'Staff sign in'}</h1><p>Inventory and shipment tasks assigned by the business owner. Owner settings, approvals and integrations remain private.</p></section>
       {error && <p className="feature-error" role="alert">{error}</p>}
       {notice && <p className="feature-success" role="status">{notice}</p>}

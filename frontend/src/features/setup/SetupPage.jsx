@@ -1,3 +1,4 @@
+import Brand from '../../components/Brand.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { confirmPasswordReset, getOwnerSignupStatus, loginOwner, registerOwner, requestPasswordReset } from '../../api/client.js';
 
@@ -86,13 +87,15 @@ export default function SetupPage({ onAuthenticated }) {
   }
 
   return (
-    <div className="app-shell">
-      <header className="site-header">
-        <div className="brand brand--logo"><img src="/shopsync-logo.png" alt="ShopSync AI" /></div>
+    <div className="app-shell auth-shell">
+      <a className="skip-link" href="#auth-content">Skip to main content</a>
+    <header className="site-header">
+        <Brand />
         <div className="site-header__links"><a className="button button--quiet" href="/">Customer shop</a><span className="header-context">Owner workspace</span></div>
       </header>
-      <main className="workspace">
-        <section className="intro">
+      <main className="workspace auth-workspace" id="auth-content">
+        <aside className="auth-story"><div className="eyebrow">YOUR BUSINESS, IN SYNC</div><p className="auth-story__heading">A little less admin.<br />A lot more clarity.</p><p>One place for your products, conversations and orders. Sign in to pick up where you left off.</p><div className="auth-story__steps"><span>01 <strong>Keep your catalogue current</strong></span><span>02 <strong>Stay close to your customers</strong></span><span>03 <strong>Move every order forward</strong></span></div><a href="/welcome">Explore ShopSync AI →</a></aside>
+        <div className="auth-content"><section className="intro">
           <div className="eyebrow">ACCOUNT SETUP</div>
           <h1>{mode === 'signup' ? 'Set up your business.' : mode === 'forgot' ? 'Recover your account.' : mode === 'reset' ? 'Choose a new password.' : 'Welcome back.'}</h1>
           <p>{mode === 'signup' ? 'Create the owner account for your brand.' : mode === 'forgot' ? 'Enter your owner email to request a reset code.' : mode === 'reset' ? 'Enter the code from your email and create a new password.' : 'Sign in to manage your brand.'}</p>
@@ -137,6 +140,7 @@ export default function SetupPage({ onAuthenticated }) {
           <p className="settings-help">Invited team member? <a href="/staff">Staff sign in</a></p>
           <p className="settings-help">Shopping here? <a href="/">Open the customer shop</a>.</p>
         </section>
+        </div>
       </main>
     </div>
   );

@@ -1,3 +1,6 @@
+import Brand from '../../components/Brand.jsx';
+import UiIcon from '../../components/UiIcon.jsx';
+import OwnerOverview from '../../components/OwnerOverview.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { decideOwnerActionApproval, getOwnerActionApprovals, getOwnerHistory, getOwnerPendingReview, getOwnerChatTraces, getOwnerChatCheckpoints, getOwnerChatConversations, renameOwnerChat, resumeOwnerReview, sendOwnerRequest, createOwnerChatProduct, productMediaUrl, getConversations, getOrders } from '../../api/client.js';
 import AgentTracePanel from './AgentTracePanel.jsx';
@@ -100,6 +103,7 @@ function historyToMessages(history) {
 }
 
 function modeLabel(mode) {
+  if (mode === 'groq') return 'Groq AI';
   if (mode === 'gemini') return 'Gemini AI';
   if (mode === 'hybrid-ai') return 'Gemini AI · local routing';
   if (mode === 'ai-unavailable') return 'AI temporarily unavailable';
@@ -189,10 +193,23 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
   const [riskOrders, setRiskOrders] = useState([]);
   const [orderQueueOpen, setOrderQueueOpen] = useState(false);
   const [orderQueueRevision, setOrderQueueRevision] = useState(0);
-  const [settingsOpen, setSettingsOpen] = useState(true);
-  const [page, setPage] = useState('assistant');
-  const [ownerHandoverCount, setOwnerHandoverCount] = useState(0);
   const [savingSettings, setSavingSettings] = useState(false);
+  const ownerViews = ['overview', 'assistant', 'products', 'inbox', 'orders', 'activity', 'settings'];
+  const initialView = ownerViews.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'overview';
+  const [settingsOpen, setSettingsOpen] = useState(initialView === 'settings');
+  const [page, setPage] = useState(initialView === 'settings' ? 'overview' : initialView);
+  useEffect(() => {
+    const syncView = () => {
+      if (busy || savingSettings) return;
+      const view = window.location.hash.slice(1);
+      if (!ownerViews.includes(view)) return;
+      setSettingsOpen(view === 'settings');
+      if (view !== 'settings') setPage(view);
+    };
+    window.addEventListener('hashchange', syncView);
+    return () => window.removeEventListener('hashchange', syncView);
+  }, [busy, savingSettings]);
+  const [ownerHandoverCount, setOwnerHandoverCount] = useState(0);
   const bottomRef = useRef(null);
   const justCreatedConversation = useRef('');
   const historyRevision = useRef(0);
@@ -216,7 +233,7 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
   }, [token]);
 
   useEffect(() => {
-    if (!token || page !== 'assistant' || settingsOpen) return undefined;
+    if (!token || !['assistant', 'overview'].includes(page) || settingsOpen) return undefined;
     let active = true;
     const refresh = () => getOrders(token).then((result) => {
       if (!active) return;
@@ -424,9 +441,13 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
     }
   }
 
+  useEffect(() => { document.title = `ShopSync AI · ${settingsOpen ? 'Settings' : page.charAt(0).toUpperCase() + page.slice(1)}`; }, [page, settingsOpen]);
+
   function navigate(next) {
-    setPage(next);
-    setSettingsOpen(false);
+    if (busy || savingSettings) return;
+    setSettingsOpen(next === 'settings');
+    if (next !== 'settings') setPage(next);
+    window.location.hash = next;
   }
 
   function replyMessage(data) {
@@ -683,35 +704,38 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell owner-shell owner-view--${settingsOpen ? 'settings' : page}`}>
+      <a className="skip-link" href="#owner-content">Skip to workspace</a>
       <header className="site-header">
-        <div className="brand brand--logo"><img src="/shopsync-logo.png" alt="ShopSync AI" /></div>
+        <Brand />
         <div className="site-header__links"><a className="button button--quiet" href="/" target="_blank" rel="noopener noreferrer">View customer shop ↗</a><span className="header-context">Owner workspace</span></div>
       </header>
 
-      <main className="workspace">
-        <nav className="workspace-tabs" aria-label="Owner workspace navigation">
-          <button type="button" aria-current={page === 'assistant' ? 'page' : undefined} onClick={() => navigate('assistant')}>Owner chat</button>
-          <button type="button" aria-current={page === 'inbox' ? 'page' : undefined} onClick={() => navigate('inbox')}>Customer inbox{ownerHandoverCount > 0 && <span className="workspace-tabs__badge" aria-label={`${ownerHandoverCount} customer conversations needing owner attention`}>{ownerHandoverCount}</span>}</button>
-          <button type="button" aria-current={page === 'orders' ? 'page' : undefined} onClick={() => navigate('orders')}>Orders</button>
-          <button type="button" aria-current={page === 'activity' ? 'page' : undefined} onClick={() => navigate('activity')}>Agent activity</button>
-        </nav>
+      <main className="workspace" id="owner-content">
+
         {page !== 'inbox' && ownerHandoverCount > 0 && <div className="owner-handover-notice" role="status">{ownerHandoverCount} customer {ownerHandoverCount === 1 ? 'conversation needs' : 'conversations need'} owner attention. <button type="button" onClick={() => navigate('inbox')}>Open customer inbox</button></div>}
         <section className="intro" aria-labelledby="page-title">
-          <div className="eyebrow">{settingsOpen ? 'OWNER SETTINGS' : page === 'inbox' ? 'CUSTOMER CONVERSATIONS' : page === 'orders' ? 'ORDER MANAGEMENT' : page === 'activity' ? 'AUTOMATIC COORDINATION' : 'AGENT ORCHESTRATION'}</div>
-          <h1 id="page-title">{settingsOpen ? 'Set up your brand.' : page === 'inbox' ? 'Talk with your customers.' : page === 'orders' ? 'Manage your orders.' : page === 'activity' ? 'See what your agents noticed.' : 'Ask your business a question.'}</h1>
-          <p>{settingsOpen ? 'Update your business profile and choose the agents available to answer owner requests.' : page === 'inbox' ? 'See web customer requests and live WhatsApp messages when connected, and take over conversations.' : page === 'orders' ? 'Manage products and customer requests, check risk holds and review return requests.' : page === 'activity' ? 'Follow real order and stock events from the saved ledger through the orchestrator.' : 'Ask for orders or customer complaints, decide an exact pending order, and reply to a customer from this chat.'}</p>
+          <div className="eyebrow">{settingsOpen ? 'WORKSPACE / SETTINGS' : page === 'overview' ? 'WORKSPACE / OVERVIEW' : page === 'products' ? 'COMMERCE / CATALOGUE' : page === 'inbox' ? 'CUSTOMER CONVERSATIONS' : page === 'orders' ? 'ORDER MANAGEMENT' : page === 'activity' ? 'AUTOMATIC COORDINATION' : 'AGENT ORCHESTRATION'}</div>
+          <h1 id="page-title">{settingsOpen ? 'Settings & connections' : page === 'overview' ? 'Business overview' : page === 'products' ? 'Products & inventory' : page === 'inbox' ? 'Talk with your customers.' : page === 'orders' ? 'Manage your orders.' : page === 'activity' ? 'See what your agents noticed.' : 'Ask your business a question.'}</h1>
+          <p>{page === 'overview' && !settingsOpen ? 'Your daily starting point for customers, commerce and operations.' : page === 'products' && !settingsOpen ? 'A dedicated space for your catalogue, product media and stock.' : settingsOpen ? 'Update your business profile and choose the agents available to answer owner requests.' : page === 'inbox' ? 'See web customer requests and live WhatsApp messages when connected, and take over conversations.' : page === 'orders' ? 'Manage products and customer requests, check risk holds and review return requests.' : page === 'activity' ? 'Follow real order and stock events from the saved ledger through the orchestrator.' : 'Ask for orders or customer complaints, decide an exact pending order, and reply to a customer from this chat.'}</p>
         </section>
 
         <div className="workspace-grid">
-          <aside className="side-panel" aria-label="Owner account">
+          <aside className="side-panel owner-sidebar" aria-label="Owner account">
+            <div className="owner-sidebar__label">WORKSPACE</div>
+            <nav className="owner-navigation" aria-label="Owner workspace navigation">
+              {[['overview','Overview'],['assistant','Owner chat'],['inbox','Customer inbox'],['products','Products & inventory'],['orders','Orders'],['activity','Agent activity'],['settings','Settings & team']].map(([id,label]) => <button key={id} type="button" disabled={busy || savingSettings} aria-current={(settingsOpen ? id === 'settings' : page === id) ? 'page' : undefined} onClick={() => navigate(id)}><UiIcon name={id} /><span>{label}</span>{id === 'inbox' && ownerHandoverCount > 0 && <span className="nav-count">{ownerHandoverCount}</span>}</button>)}
+            </nav>
+            <a className="sidebar-shop-link" href="/" target="_blank" rel="noopener noreferrer"><UiIcon name="shop" />View customer shop<UiIcon name="external" size={15} /></a>
+            <div className="sidebar-divider" />
+
             <div className="panel-label">SIGNED IN</div>
             <h2>{session.owner.business_name}</h2>
             <p>{session.owner.name}<br />{session.owner.email}</p>
             <button className="button button--secondary" type="button" onClick={logoutWithPrivateCleanup} disabled={busy || savingSettings}>Log out</button>
             <div className="connection-status" role="status"><span className="status-dot status-dot--set" />Owner account active</div>
             <div className="sidebar-divider" />
-            <OwnerChatList
+            <div className="owner-saved-chats" hidden={settingsOpen || page !== 'assistant'}><OwnerChatList
               conversations={savedChats}
               activeId={conversationId}
               loading={savedChatsLoading}
@@ -723,20 +747,20 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
               onRetry={refreshSavedChats}
               onLoadMore={() => setSavedChatsOffset(savedChatsNextOffset)}
               onRename={renameConversation}
-            />
+            /></div>
           </aside>
 
-          <section className="chat-panel" aria-label="Owner chat">
+          <section className="chat-panel" aria-label={settingsOpen ? 'Settings' : page === 'overview' ? 'Today’s workspace' : page === 'products' ? 'Products & inventory' : page === 'overview' ? 'Business overview' : page === 'products' ? 'Products & inventory' : page === 'assistant' ? 'Owner chat' : page === 'inbox' ? 'Customer inbox' : page === 'orders' ? 'Orders' : 'Agent activity'}>
             <div className="chat-header">
-              <div><div className="panel-label">{settingsOpen ? 'ACCOUNT SETUP' : page === 'inbox' ? 'CUSTOMER SUPPORT' : page === 'orders' ? 'COMMERCE' : page === 'activity' ? 'EVENT HISTORY' : 'OWNER CHAT'}</div><h2>{settingsOpen ? 'Settings' : page === 'inbox' ? 'Inbox' : page === 'orders' ? 'Orders' : page === 'activity' ? 'Agent activity' : 'Orchestrator'}</h2></div>
+              <div><div className="panel-label">{settingsOpen ? 'ACCOUNT SETUP' : page === 'overview' ? 'YOUR BUSINESS AT A GLANCE' : page === 'products' ? 'CATALOGUE' : page === 'inbox' ? 'CUSTOMER SUPPORT' : page === 'orders' ? 'COMMERCE' : page === 'activity' ? 'EVENT HISTORY' : 'OWNER CHAT'}</div><h2>{settingsOpen ? 'Settings' : page === 'overview' ? 'Today’s workspace' : page === 'products' ? 'Products & inventory' : page === 'inbox' ? 'Inbox' : page === 'orders' ? 'Orders' : page === 'activity' ? 'Agent activity' : 'Orchestrator'}</h2></div>
               <div className="chat-header__actions">
-                <button className="button button--quiet" type="button" onClick={() => setSettingsOpen(!settingsOpen)} disabled={busy || savingSettings}>{settingsOpen ? 'Back to workspace' : 'Settings'}</button>
+                <button className="button button--quiet" type="button" onClick={() => navigate(settingsOpen ? page : 'settings')} disabled={busy || savingSettings}>{settingsOpen ? 'Back to workspace' : 'Settings'}</button>
                 {!settingsOpen && page === 'assistant' && conversationId && <button className="button button--quiet" type="button" aria-expanded={traceOpen} onClick={() => setTraceOpen((open) => !open)}>{traceOpen ? 'Hide trace' : 'Agent trace'}</button>}
                 {!settingsOpen && page === 'assistant' && <button className="button button--quiet" type="button" onClick={() => { if (pendingAttempt) { setNotice('Retry or discard the uncertain chat request before starting a product publish.'); return; } setProductOpen(true); setProductNotice(''); }} disabled={busy || savingSettings} aria-expanded={productOpen}>Add product with photo</button>}
                 {!settingsOpen && page === 'assistant' && <button className="button button--quiet" type="button" onClick={resetConversation} disabled={busy || renamingChat}>New chat</button>}
               </div>
             </div>
-            {settingsOpen ? <SettingsPanel token={token} onProfileSaved={onProfileSaved} onSavingChange={setSavingSettings} onPasswordChanged={logoutWithPrivateCleanup} /> : page === 'inbox' ? <ConversationsPage token={token} /> : page === 'orders' ? <OrdersPage token={token} /> : page === 'activity' ? <AgentActivityPage token={token} /> : <>
+            {!settingsOpen && page === 'overview' ? <OwnerOverview name={session.owner.name} orderCount={orderCount} riskCount={orderCount === null ? null : riskOrders.length} attentionCount={ownerHandoverCount} onNavigate={navigate} /> : settingsOpen ? <SettingsPanel token={token} onProfileSaved={onProfileSaved} onSavingChange={setSavingSettings} onPasswordChanged={logoutWithPrivateCleanup} /> : page === 'inbox' ? <ConversationsPage token={token} /> : (page === 'orders' || page === 'products') ? <OrdersPage token={token} view={page} /> : page === 'activity' ? <AgentActivityPage token={token} /> : <>
               {notice && <div className="notice" role="alert">{notice}</div>}
               {traceOpen && <AgentTracePanel events={traceEvents} loading={traceLoading} error={traceError} checkpointRuns={checkpointRuns} checkpointLoading={checkpointLoading} checkpointError={checkpointError} />}
               <div className="chat-messages" aria-live="polite" aria-busy={busy || loadingHistory || loadingPending || approvalsLoading}>
@@ -744,7 +768,7 @@ export default function OwnerChatPage({ session, onLogout, onProfileSaved }) {
               {loadingPending && !loadingHistory && <div className="loading" role="status">Checking saved agent reviews…</div>}
               {!loadingHistory && !loadingPending && messages.length === 0 && !pendingReview && !approvals.length && (
                 <div className="empty-chat">
-                  <div className="empty-chat__icon" aria-hidden="true">✦</div>
+                  <div className="empty-chat__icon"><UiIcon name="assistant" size={25} /></div>
                   <h3>What would you like to know?</h3>
                   <p>Ask how many orders arrived, see pending approvals or complaints, and reply to a customer here.</p>
                   <div className="prompt-list">

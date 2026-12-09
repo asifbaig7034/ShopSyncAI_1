@@ -25,7 +25,7 @@ export default function ServiceConnections({ token, onChanged }) {
     } catch (cause) { setError(cause.message); }
     finally { setBusy(''); }
   }
-  return <section className="settings-section settings-fields" aria-label="Business service connections">
+  return <section data-setting-group="connections" className="settings-section settings-fields" aria-label="Business service connections">
     <h3>Business service connections</h3>
     <button type="button" className="button button--secondary" disabled={!!busy} onClick={async () => { setBusy('meta'); setError(''); try { const result = await request('/meta/discover', 'POST', {}); const updated = await request(); setItems(updated.items); setError(result.connected.length ? '' : result.message); onChanged?.(); } catch (cause) { setError(cause.message); } finally { setBusy(''); } }}>Connect Meta accounts using saved server key</button>
     <p className="settings-help">Local sandboxes let you finish setup without provider credentials. Facebook and Instagram can also verify real account read access. WhatsApp and Safepay have their own connection controls below.</p>

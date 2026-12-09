@@ -55,7 +55,7 @@ export default function StaffManagement({ token }) {
     }
   }
 
-  return <section className="settings-section settings-fields" aria-label="Limited staff access">
+  return <section data-setting-group="team" id="staff-access" className="settings-section settings-fields" aria-label="Limited staff access">
     <h3>Staff access</h3>
     <p className="settings-help">Invite a staff member by email for limited stock or shipment updates. Staff cannot enter the owner dashboard, approve refunds, or manage integrations. Give the invitation code to that person privately; it appears here only once.</p>
     {error && <p className="settings-message settings-message--error" role="alert">{error}</p>}

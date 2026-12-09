@@ -40,7 +40,7 @@ function checkedSafepayUrl(value) {
   return url.href;
 }
 
-export default function OrdersPage({ token }) {
+export default function OrdersPage({ token, view = 'orders' }) {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [finance, setFinance] = useState(null);
@@ -343,7 +343,7 @@ export default function OrdersPage({ token }) {
     return buttons;
   }
 
-  return <div className="feature-page" aria-label="Owner orders workspace">
+  return <div className="feature-page commerce-module" data-view={view} aria-label={view === 'products' ? 'Owner products workspace' : 'Owner orders workspace'}>
     {error && <div className="feature-error" role="alert">{error}</div>}
     {notice && <div className="feature-success" role="status">{notice}</div>}
     <div className="feature-tools"><p>New orders with fraud scores at or below the threshold confirm after the customer or owner confirms details. Scores above it wait for your decision; return and refund requests also need review.{sandboxEnabled && <> Local test payments are simulated here and never contact a provider.</>}{safepayReady && <> Safepay TEST MODE uses the external test checkout; only its verified webhook updates payment status.</>}</p><button type="button" className="button button--quiet" disabled={busy} onClick={() => perform(() => refresh(), 'Orders updated.')}>Refresh</button></div>
@@ -353,10 +353,11 @@ export default function OrdersPage({ token }) {
       <div><span>Open returns</span><strong>{orders.filter((order) => ['PENDING', 'APPROVED_AWAITING_RECEIPT'].includes(order.return_request?.status)).length}</strong></div>
       <div><span>Booked net sales</span><strong>{finance ? asMoney(finance.booked_net_cents) : '—'}</strong><small>Ledger bookings, not collected payments</small></div>
     </section>
-    <div className={safepayReadiness === 'ready' ? 'feature-success' : 'feature-note'} role="status">{safepayReadinessText[safepayReadiness]}</div>
+    <div className={`payment-readiness ${safepayReadiness === 'ready' ? 'feature-success' : 'feature-note'}`} role="status">{safepayReadinessText[safepayReadiness]}</div>
     <div className="orders-forms">
       <ManualOrderForm token={token} products={products} disabled={busy} sandboxEnabled={sandboxEnabled} safepayReady={safepayReady} onCreated={async (order) => { setNotice(`Draft ${order.id} saved. Review the details before confirming.`); await refresh(); }} />
-      <form className="feature-form" onSubmit={submitProduct}>
+      <details className="product-create-disclosure"><summary><span>Add a product</span><small>Name, price, stock and product media</small></summary>
+      <form className="feature-form product-create-form" onSubmit={submitProduct}>
         <h3>Add product</h3>
         <p>Each product receives a unique, automatic ID. Leave SKU blank to generate one as well.</p>
         <label>SKU (optional)<input value={productForm.sku} onChange={(event) => setProductForm({ ...productForm, sku: event.target.value })} maxLength={32} placeholder="Generated if left blank" disabled={busy} /></label>
@@ -368,10 +369,10 @@ export default function OrdersPage({ token }) {
         </div>
         {savedProductId && <small>Last saved product ID: <code>{savedProductId}</code></small>}
         <button className="button button--primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Add product'}</button>
-      </form>
+      </form></details>
 
     </div>
-    <section className="feature-section"><h3>Products</h3>
+    <section className="feature-section product-records"><h3>Products</h3>
       {Object.entries(pendingUploads).map(([productId, files]) => <div className="feature-note product-media-retry" key={productId}>
         <strong>Product ID: <code>{productId}</code></strong>
         <span>Product already saved. {Object.keys(files).join(' and ')} upload pending.</span>
@@ -386,13 +387,13 @@ export default function OrdersPage({ token }) {
         <button type="button" className="button button--quiet" disabled={busy} onClick={() => { const quantity = window.prompt('Number of units to add:', '1'); if (quantity === null) return; if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) { setError('Enter a whole-number quantity greater than zero.'); return; } perform(() => addProductStock(token, product.id, Number(quantity)), 'Stock updated.'); }}>Restock</button>
       </div>)}</div>}
     </section>
-    <section className="feature-section"><h3>Orders</h3>{orders.length === 0 ? <p className="feature-empty">No placed orders yet. Customer web questions appear in the customer inbox.</p> : <div className="feature-list">{orders.map((order) => <article className="feature-list-item" key={order.id}><div className="feature-item-header"><strong>{order.id}</strong><span className="feature-status">{order.status?.replaceAll('_', ' ')}</span></div><span>{order.customer_name || order.customer_phone} · {asMoney(order.total_cents)} · {paymentLabel(order.payment_method)}</span><span>Payment status: {paymentStatusLabel(order.payment_status)}</span>{order.status === 'DRAFT' && order.channel !== 'owner' && <small>Waiting for the customer to review and confirm this order before a sale is booked.</small>}{order.status === 'RISK_HOLD' && <small>Owner approval is required while this order is on risk hold. No sale is booked yet.</small>}{order.payment_method === 'SAFEPAY_SANDBOX' && order.safepay_checkout?.status === 'PENDING' && <small>Safepay TEST MODE checkout started. Waiting for a signed webhook; Refresh orders after testing.</small>}{order.payment_method === 'SAFEPAY_SANDBOX' && order.safepay_checkout?.status === 'REVIEW' && <small>Safepay test payment needs manual review in the sandbox dashboard; do not retry checkout.</small>}<span>{(order.items || []).map((item) => `${item.quantity} × ${item.name}`).join(', ')} · {order.delivery_address}</span>{order.risk_score != null && <small>Risk: {order.risk_score}/100 · {(order.risk_reasons || []).join('; ')}</small>}{order.return_request && <small>{order.return_request.kind} · {order.return_request.status} · {order.return_request.reason}</small>}<TcsShipment token={token} order={order} onUpdated={refresh} /><div className="feature-actions">{actionsFor(order)}</div></article>)}</div>}</section>
+    <section className="feature-section order-records"><h3>Orders</h3>{orders.length === 0 ? <p className="feature-empty">No placed orders yet. Customer web questions appear in the customer inbox.</p> : <div className="feature-list">{orders.map((order) => <article className="feature-list-item" key={order.id}><div className="feature-item-header"><strong>{order.id}</strong><span className="feature-status">{order.status?.replaceAll('_', ' ')}</span></div><span>{order.customer_name || order.customer_phone} · {asMoney(order.total_cents)} · {paymentLabel(order.payment_method)}</span><span>Payment status: {paymentStatusLabel(order.payment_status)}</span>{order.status === 'DRAFT' && order.channel !== 'owner' && <small>Waiting for the customer to review and confirm this order before a sale is booked.</small>}{order.status === 'RISK_HOLD' && <small>Owner approval is required while this order is on risk hold. No sale is booked yet.</small>}{order.payment_method === 'SAFEPAY_SANDBOX' && order.safepay_checkout?.status === 'PENDING' && <small>Safepay TEST MODE checkout started. Waiting for a signed webhook; Refresh orders after testing.</small>}{order.payment_method === 'SAFEPAY_SANDBOX' && order.safepay_checkout?.status === 'REVIEW' && <small>Safepay test payment needs manual review in the sandbox dashboard; do not retry checkout.</small>}<span>{(order.items || []).map((item) => `${item.quantity} × ${item.name}`).join(', ')} · {order.delivery_address}</span>{order.risk_score != null && <small>Risk: {order.risk_score}/100 · {(order.risk_reasons || []).join('; ')}</small>}{order.return_request && <small>{order.return_request.kind} · {order.return_request.status} · {order.return_request.reason}</small>}<TcsShipment token={token} order={order} onUpdated={refresh} /><div className="feature-actions">{actionsFor(order)}</div></article>)}</div>}</section>
     <section className="feature-section orders-activity" aria-label="Order activity">
       <h3>Order activity</h3>
       {activityError && <p className="feature-note" role="status">{activityError}</p>}
       <div className="orders-activity__columns">
         <div className="orders-activity__card">
-          <h4>UC-4 message queue</h4>
+          <h4>Order message queue</h4>
           <p>Signed live order notices send only when eligible and configured. Local/demo notices stay unsent; Meta accepting a message does not prove delivery.</p>
           {notifications.length ? <ul>{notifications.map((item) => <li key={item.id}>
             <strong>Order notification · {item.status || 'PENDING'}</strong>
