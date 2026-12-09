@@ -83,6 +83,33 @@ def send(db, account: dict, text: str, external_id: str, *, kind: str) -> dict:
         existing = next((item for item in doc["messages"] if item["id"] == inbound_id), None)
         if existing and existing.get("storefront_request_hash") != digest:
             raise chat.ConversationConflict("This message ID belongs to a different request")
+        # Old provider outages accidentally paused the entire conversation.
+        # Resume only that automatic pause, never a complaint or owner takeover.
+        last_result = doc.get('agent_memory', {}).get('last_result', {})
+        failed_id = doc.get('agent_memory', {}).get('last_inbound')
+        failed_index = next((i for i, row in enumerate(doc['messages'])
+                             if row.get('id') == failed_id), None)
+        after_failure = doc['messages'][failed_index + 1:] if failed_index is not None else []
+        if (not existing and doc['mode'] == 'human'
+                and doc.get('handover_reason') == 'Customer agent needs owner assistance'
+                and last_result.get('reason') in ('model_unavailable', 'deadline')
+                and failed_index is not None
+                and owner.get('agent_settings', {}).get('customer_commerce')
+                and kind == 'query' and not chat.HUMAN_INTENT.search(clean)
+                and not chat.COMPLAINT_INTENT.search(clean)
+                and not any(row.get('role') == 'owner' or
+                            (row.get('role') == 'customer' and
+                             (chat.HUMAN_INTENT.search(row.get('text', '')) or
+                              chat.COMPLAINT_INTENT.search(row.get('text', ''))))
+                            for row in after_failure)
+                and not db.storefront_order_prompts.find_one({
+                    'owner_id': owner_id, 'customer_id': customer_id, 'status': 'risk_hold'})):
+            db.conversations.update_one({
+                '_id': cid, 'owner_id': owner_id, 'mode': 'human',
+                'handover_reason': 'Customer agent needs owner assistance',
+                'messages': {'$size': len(doc['messages'])},
+            }, {'$set': {'mode': 'bot', 'handover_reason': None}})
+            doc = db.conversations.find_one({'_id': cid, 'owner_id': owner_id})
         if (not existing and doc["mode"] == "human"
                 and doc.get("handover_reason") != "Owner is reviewing this conversation"):
             # Earlier storefront requests all used owner handoff. Once the
@@ -138,7 +165,10 @@ def send(db, account: dict, text: str, external_id: str, *, kind: str) -> dict:
             chat._handover(db, owner_id, cid, "Needs owner approval: customer requested a person",
                            reply_id, language, _ACK[language])
         elif (agent_result := chat._try_customer_agent(db,owner,doc,clean,inbound_id,language,session=account)) is not None:
-            if agent_result['status']=='handover' or agent_result.get('needs_owner_review'):
+            if (agent_result.get('reason') in ('model_unavailable', 'deadline')
+                    and not agent_result.get('needs_owner_review')):
+                chat._append(db,owner_id,cid,chat._message(reply_id,'assistant',agent_result['reply']),expected_mode='bot')
+            elif agent_result['status']=='handover' or agent_result.get('needs_owner_review'):
                 chat._handover(db,owner_id,cid,'Customer agent needs owner assistance',reply_id,language,agent_result['reply'])
             else:
                 chat._append(db,owner_id,cid,chat._message(reply_id,'assistant',agent_result['reply']),expected_mode='bot')

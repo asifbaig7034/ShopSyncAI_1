@@ -359,3 +359,13 @@ def test_concurrent_confirmation_consumes_code_once(demo, monkeypatch):
     assert sorted(results) == [False, True]
     owner = db.owners.find_one({"email": "owner@samplebrand.com"})
     assert owner["credential_version"] == 1
+
+
+def test_signup_status_exposes_only_availability_and_preserves_single_owner(demo):
+    client,db,_,_=demo
+    response=client.get('/api/account/signup-status')
+    assert response.status_code==200 and response.json()=={'signup_available':True}
+    assert signup(client).status_code==201
+    assert client.get('/api/account/signup-status').json()=={'signup_available':False}
+    assert signup(client).status_code==409
+    assert db.owners.count_documents({'role':'owner','demo':False})==1

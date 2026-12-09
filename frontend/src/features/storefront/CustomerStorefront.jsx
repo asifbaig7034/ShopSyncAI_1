@@ -7,7 +7,7 @@ import {
   getStorefront, getStorefrontConversation, getStorefrontCustomer, getStorefrontOrders,
   loginStorefrontCustomer, logoutStorefrontCustomer, endStorefrontSession, productMediaUrl,
   requestStorefrontOrder, requestStorefrontReturn, sendStorefrontAssistantMessage, signupStorefrontCustomer,
-  startStorefrontSession,
+  startStorefrontSession, requestCustomerPasswordReset, confirmCustomerPasswordReset,
 } from '../../api/client.js';
 import { COUNTRY_OPTIONS, internationalContactPhone, searchCountryCodes } from './phoneCountry.js';
 
@@ -154,6 +154,9 @@ export default function CustomerStorefront() {
   const [authMode, setAuthMode] = useState('login');
   const [authForm, setAuthForm] = useState({ name: '', email: '', password: '' });
   const [authBusy, setAuthBusy] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [confirmAuthPassword, setConfirmAuthPassword] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [authError, setAuthError] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [notice, setNotice] = useState('');
@@ -389,6 +392,9 @@ export default function CustomerStorefront() {
     setFieldErrors({ phone: '', address: '' });
     setLoadingThread(false);
     setAuthForm({ name: '', email: '', password: '' });
+    setRecoveryCode('');
+    setConfirmAuthPassword('');
+    setAuthNotice('');
     setAuthError('');
     pendingMessageId.current = '';
     pendingComplaintId.current = '';
@@ -569,6 +575,16 @@ export default function CustomerStorefront() {
     window.setTimeout(() => emailInput.current?.focus(), 100);
   }
 
+  function chooseAccountMode(mode) {
+    if (authBusy || busy) return;
+    setAuthMode(mode);
+    setAuthForm((current) => ({ ...current, password: '' }));
+    setRecoveryCode('');
+    setConfirmAuthPassword('');
+    setAuthError('');
+    setAuthNotice('');
+  }
+
   async function submitAccount(event) {
     event.preventDefault();
     if (authBusy || busy || requestInFlight.current || customer) return;
@@ -578,6 +594,26 @@ export default function CustomerStorefront() {
     setNotice('');
     try {
       const email = authForm.email.trim();
+      if (authMode === 'forgot') {
+        await requestCustomerPasswordReset(email);
+        setAuthMode('reset');
+        setAuthForm((current) => ({ ...current, password: '' }));
+        setAuthNotice('If a customer account uses this email, check your inbox for a recovery code.');
+        return;
+      }
+      if (authMode === 'reset') {
+        if (authForm.password !== confirmAuthPassword) {
+          setAuthError('New passwords do not match.');
+          return;
+        }
+        await confirmCustomerPasswordReset({ email, code: recoveryCode.trim(), password: authForm.password });
+        setAuthMode('login');
+        setAuthForm((current) => ({ ...current, password: '' }));
+        setRecoveryCode('');
+        setConfirmAuthPassword('');
+        setAuthNotice('Password changed. Sign in with your new customer password.');
+        return;
+      }
       const result = authMode === 'signup'
         ? await signupStorefrontCustomer({ name: authForm.name.trim(), email, password: authForm.password })
         : await loginStorefrontCustomer({ email, password: authForm.password });
@@ -589,8 +625,11 @@ export default function CustomerStorefront() {
       setCustomerVerified(true);
       try { sessionStorage.setItem(ACCOUNT_KEY, JSON.stringify(result)); } catch { /* Optional. */ }
       setNotice(`Signed in as ${result.customer_name}. Your account messages will appear below; visitor messages do not transfer.`);
-    } catch (cause) { setAuthError(cause.message); }
-    finally { setAuthBusy(false); }
+    } catch (cause) {
+      setAuthError(authMode === 'login' && cause.status === 401
+        ? 'Check your customer email and password, or use Forgot password. Owner and customer accounts sign in separately.'
+        : cause.message);
+    } finally { setAuthBusy(false); }
   }
 
   async function signOutCustomer() {
@@ -953,19 +992,24 @@ export default function CustomerStorefront() {
           <div><div className="eyebrow">YOUR PRIVATE ACCOUNT</div><h2 id="customer-account-title">Welcome back, {customer.customer_name}</h2><p>{customer.email} · Your messages and requests belong only to this account.</p></div>
           <button type="button" className="button button--quiet" onClick={signOutCustomer} disabled={busy || authBusy}>Sign out</button>
         </> : customer ? <div role="status"><h2 id="customer-account-title">Checking your customer account…</h2><p>Your saved session is being verified before showing personal details.</p>{authError && <div className="feature-error" role="alert">{authError} <button type="button" className="button button--quiet" onClick={() => { setAuthError(''); setAccountRetryRevision((revision) => revision + 1); }}>Retry account check</button> <button type="button" className="button button--quiet" onClick={signOutCustomer}>Sign out</button></div>}</div> : <>
-          <div><div className="eyebrow">OPTIONAL CUSTOMER ACCOUNT</div><h2 id="customer-account-title">{authMode === 'signup' ? 'Create your customer account' : 'Sign in to your customer account'}</h2><p>You can send an order request with a contact number and address without signing up. Sign in to ask ShopSync AI a private question, report a complaint, recover account history, and write product reviews. Visitor messages stay private to this browser tab, expire, and do not transfer into an account.</p>{guestSession && <button type="button" className="button button--quiet storefront-end-visit" onClick={endVisitorSession} disabled={busy || authBusy}>End visitor session</button>}</div>
+          <div><div className="eyebrow">OPTIONAL CUSTOMER ACCOUNT</div><h2 id="customer-account-title">{authMode === 'signup' ? 'Create your customer account' : authMode === 'forgot' ? 'Recover your customer account' : authMode === 'reset' ? 'Choose a new customer password' : 'Sign in to your customer account'}</h2><p>You can send an order request with a contact number and address without signing up. Sign in to ask ShopSync AI a private question, report a complaint, recover account history, and write product reviews. Visitor messages stay private to this browser tab, expire, and do not transfer into an account.</p>{guestSession && <button type="button" className="button button--quiet storefront-end-visit" onClick={endVisitorSession} disabled={busy || authBusy}>End visitor session</button>}</div>
           <div className="storefront-account__entry">
             <div className="storefront-account__tabs" role="group" aria-label="Customer account options">
-              <button type="button" className={`button ${authMode === 'login' ? 'button--primary' : 'button--quiet'}`} aria-pressed={authMode === 'login'} onClick={() => { setAuthMode('login'); setAuthForm((current) => ({ ...current, password: '' })); setAuthError(''); }} disabled={authBusy || busy}>Sign in</button>
-              <button type="button" className={`button ${authMode === 'signup' ? 'button--primary' : 'button--quiet'}`} aria-pressed={authMode === 'signup'} onClick={() => { setAuthMode('signup'); setAuthForm((current) => ({ ...current, password: '' })); setAuthError(''); }} disabled={authBusy || busy}>Create account</button>
+              <button type="button" className={`button ${authMode === 'login' ? 'button--primary' : 'button--quiet'}`} aria-pressed={authMode === 'login'} onClick={() => chooseAccountMode('login')} disabled={authBusy || busy}>Sign in</button>
+              <button type="button" className={`button ${authMode === 'signup' ? 'button--primary' : 'button--quiet'}`} aria-pressed={authMode === 'signup'} onClick={() => chooseAccountMode('signup')} disabled={authBusy || busy}>Create account</button>
             </div>
             <form className="storefront-account__form" onSubmit={submitAccount}>
               {authMode === 'signup' && <label>Full name<input type="text" autoComplete="name" required minLength="2" maxLength="80" disabled={authBusy || busy} value={authForm.name} onChange={(event) => setAuthForm((current) => ({ ...current, name: event.target.value }))} /></label>}
-              <label>Email<input ref={emailInput} type="email" autoComplete="email" required maxLength="254" disabled={authBusy || busy} value={authForm.email} onChange={(event) => setAuthForm((current) => ({ ...current, email: event.target.value }))} /></label>
-              <label>Password<input type="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} required minLength={authMode === 'signup' ? 12 : undefined} disabled={authBusy || busy} value={authForm.password} onChange={(event) => setAuthForm((current) => ({ ...current, password: event.target.value }))} /></label>
-              <button type="submit" className="button button--primary" disabled={authBusy || busy}>{authBusy ? 'Please wait…' : authMode === 'signup' ? 'Create account' : 'Sign in'}</button>
+              <label>Email<input ref={emailInput} type="email" autoComplete="section-customer username" readOnly={authMode === 'reset'} required maxLength="254" disabled={authBusy || busy} value={authForm.email} onChange={(event) => setAuthForm((current) => ({ ...current, email: event.target.value }))} /></label>
+              {authMode === 'reset' && <label>Recovery code<input type="text" autoComplete="one-time-code" required minLength="32" maxLength="128" disabled={authBusy || busy} value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} /></label>}
+              {authMode !== 'forgot' && <label>{authMode === 'reset' ? 'New password' : 'Password'}<input type="password" autoComplete={authMode === 'login' ? 'section-customer current-password' : 'section-customer new-password'} required minLength={authMode === 'login' ? undefined : 12} disabled={authBusy || busy} value={authForm.password} onChange={(event) => setAuthForm((current) => ({ ...current, password: event.target.value }))} /></label>}
+              {authMode === 'reset' && <label>Confirm new password<input type="password" autoComplete="section-customer new-password" required minLength="12" disabled={authBusy || busy} value={confirmAuthPassword} onChange={(event) => setConfirmAuthPassword(event.target.value)} /></label>}
+              {authMode === 'login' && <button type="button" className="auth-link" onClick={() => chooseAccountMode('forgot')} disabled={authBusy || busy}>Forgot password?</button>}
+              {authMode === 'reset' && <button type="button" className="auth-link" onClick={() => chooseAccountMode('forgot')} disabled={authBusy || busy}>Request a new code</button>}
+              <button type="submit" className="button button--primary" disabled={authBusy || busy}>{authBusy ? 'Please wait?' : authMode === 'signup' ? 'Create account' : authMode === 'forgot' ? 'Email reset code' : authMode === 'reset' ? 'Reset password' : 'Sign in'}</button>
               <small>On a shared device, sign out when finished. Sign in again next time to recover your messages.</small>
             </form>
+            {authNotice && <div className="feature-note" role="status">{authNotice}</div>}
             {authError && <div className="feature-error" role="alert">{authError}</div>}
           </div>
         </>}

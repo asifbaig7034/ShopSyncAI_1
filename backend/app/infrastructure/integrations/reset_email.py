@@ -62,3 +62,11 @@ def send_password_changed_email(settings: Settings, address: str) -> None:
         "The password for your ShopSync AI owner account has been changed.\n"
         "If you did not make this change, contact the project administrator."
     ))
+
+
+def send_customer_password_reset_email(settings: Settings,address: str,code: str) -> None:
+    _send(settings,address,'ShopSync AI customer password recovery',(
+        'A password reset was requested for your ShopSync AI customer account.\n\n'
+        f'Your one-time code: {code}\n\n'
+        'It expires in 15 minutes. If you did not request this, ignore this email.\n'
+        'Never share this code with anyone.'))

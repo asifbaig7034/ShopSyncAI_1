@@ -16,6 +16,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from .account_service import DUMMY_HASH, PASSWORD_HASH
+from ...infrastructure.integrations.reset_email import send_customer_password_reset_email
 
 
 SESSION_LIFETIME = timedelta(hours=12)
@@ -88,7 +89,7 @@ def issue_session(db, account: dict) -> dict:
     db.storefront_customer_sessions.insert_one({
         "token_hash": hashlib.sha256(token.encode("ascii")).hexdigest(),
         "owner_id": account["owner_id"], "account_id": account["_id"],
-        "created_at": now, "expires_at": expiry,
+        "created_at": now, "expires_at": expiry, "credential_version": account.get("credential_version", 0),
     })
     return {"access_token": token, **public_customer(account), "expires_at": expiry.isoformat()}
 
@@ -115,7 +116,8 @@ def account_for_token(db, token: str) -> dict | None:
     if not isinstance(account_id, ObjectId):
         return None
     account = db.storefront_customers.find_one({"_id": account_id, "owner_id": owner_id})
-    if account is None or account.get("customer_id") != "shop-" + str(account_id):
+    if (account is None or session.get("credential_version",0)!=account.get("credential_version",0)
+            or account.get("customer_id") != "shop-" + str(account_id)):
         return None
     return {"owner_id": owner_id, "customer_id": account["customer_id"],
             "customer_name": account["name"], "email": account["email"],
@@ -126,3 +128,40 @@ def revoke_session(db, token: str) -> None:
     db.storefront_customer_sessions.delete_one({
         "token_hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
     })
+
+
+def prepare_password_reset(db,owner,email):
+    now=_now();owner_id=str(owner['_id'])
+    account=db.storefront_customers.find_one({'owner_id':owner_id,'email':email.strip().casefold()},{'_id':1,'email':1})
+    if account is None:return None
+    code=secrets.token_urlsafe(32)
+    match={'_id':account['_id'],'owner_id':owner_id,'$or':[
+        {'password_reset_requested_at':{'$exists':False}},
+        {'password_reset_requested_at':{'$lte':now-timedelta(seconds=60)}}]}
+    result=db.storefront_customers.update_one(match,{'$set':{
+        'password_reset':{'code_hash':hashlib.sha256(code.encode()).hexdigest(),'expires_at':now+timedelta(minutes=15)},
+        'password_reset_requested_at':now}})
+    return (account['_id'],account['email'],code) if result.matched_count else None
+
+
+def deliver_password_reset(db,settings,account_id,email,code):
+    digest=hashlib.sha256(code.encode()).hexdigest()
+    try:send_customer_password_reset_email(settings,email,code)
+    except Exception:
+        db.storefront_customers.update_one({'_id':account_id,'password_reset.code_hash':digest},{'$unset':{'password_reset':''}})
+
+
+def confirm_password_reset(db,owner,email,code,password):
+    match={'owner_id':str(owner['_id']),'email':email.strip().casefold(),
+           'password_reset.code_hash':hashlib.sha256(code.encode()).hexdigest(),
+           'password_reset.expires_at':{'$gt':_now()}}
+    if not db.storefront_customers.find_one(match,{'_id':1}):return False
+    updated=db.storefront_customers.find_one_and_update(match,{
+        '$set':{'password_hash':PASSWORD_HASH.hash(password)},'$inc':{'credential_version':1},
+        '$unset':{'password_reset':''}},return_document=ReturnDocument.AFTER)
+    if not updated:return False
+    try:
+        db.storefront_customer_sessions.delete_many({'account_id':updated['_id'],'$or':[
+            {'credential_version':{'$lt':updated['credential_version']}},{'credential_version':{'$exists':False}}]})
+    except Exception:pass  # Version checks reject old sessions even if cleanup fails.
+    return True

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from ...application.services import storefront_service as shop
@@ -16,6 +16,8 @@ from ...application.services import storefront_order_actions as order_actions
 from ...application.services import storefront_browser_checkout as browser_checkout
 from ...application.services import storefront_order_confirmation as confirmation
 from ...core.config import get_settings
+from ...infrastructure.integrations.reset_email import smtp_configured
+from ..schemas.account import PasswordResetRequest, PasswordResetConfirm
 from ...core.security import _is_local_request
 from ...infrastructure.db.mongo import database_for_request
 
@@ -307,6 +309,35 @@ def login(payload: CustomerLogin, request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     accounts.clear_login_attempts(db, owner, str(payload.email), peer)
     return accounts.issue_session(db, account)
+
+
+@router.post('/accounts/password-reset/request')
+def request_customer_password_reset(payload: PasswordResetRequest,request: Request,background_tasks: BackgroundTasks) -> dict:
+    _local_demo(request);_persistent_accounts_only(request)
+    settings=get_settings()
+    if not smtp_configured(settings):raise HTTPException(status_code=503,detail='Password recovery is unavailable; configure mail delivery.')
+    db=database_for_request(request);owner=shop._owner(db)
+    if owner is None:raise HTTPException(status_code=503,detail='Owner has not set up this shop yet')
+    peer=request.client.host if request.client else 'unknown'
+    if not accounts.reserve_login_attempt(db,owner,'reset-request:'+str(payload.email),peer):
+        raise HTTPException(status_code=429,detail='Too many recovery requests. Try again later.')
+    prepared=accounts.prepare_password_reset(db,owner,str(payload.email))
+    if prepared:background_tasks.add_task(accounts.deliver_password_reset,db,settings,*prepared)
+    return {'message':'If a customer account uses that email, check your inbox for a recovery code.'}
+
+
+@router.post('/accounts/password-reset/confirm')
+def confirm_customer_password_reset(payload: PasswordResetConfirm,request: Request) -> dict:
+    _local_demo(request);_persistent_accounts_only(request)
+    db=database_for_request(request);owner=shop._owner(db)
+    if owner is None:raise HTTPException(status_code=503,detail='Owner has not set up this shop yet')
+    peer=request.client.host if request.client else 'unknown'
+    if not accounts.reserve_login_attempt(db,owner,'reset-confirm:'+str(payload.email),peer):
+        raise HTTPException(status_code=429,detail='Too many recovery attempts. Try again later.')
+    if not accounts.confirm_password_reset(db,owner,str(payload.email),payload.code,payload.password):
+        raise HTTPException(status_code=400,detail='Invalid or expired recovery code. Request a new one.')
+    accounts.clear_login_attempts(db,owner,str(payload.email),peer)
+    return {'message':'Password changed. Sign in with your new customer password.'}
 
 
 @router.get("/accounts/me")

@@ -53,6 +53,13 @@ def _persistent_account_storage(request: Request) -> None:
         )
 
 
+@router.get('/signup-status')
+def signup_status(request: Request) -> dict[str,bool]:
+    _local_auth_only(request);_persistent_account_storage(request)
+    db=database_for_request(request)
+    return {'signup_available':not bool(db.owners.find_one({'role':'owner','demo':False},{'_id':1}))}
+
+
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def signup(payload: OwnerSignup, request: Request) -> AuthResponse:
     _local_auth_only(request)

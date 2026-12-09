@@ -207,3 +207,45 @@ def test_explicit_product_reference_survives_large_catalogue_with_blank_skus(age
     result=customer_agent.respond(db,owner,cid,'What is the price of Cotton Tee?','named-large-catalogue','en')
     assert result['status']=='completed' and '1,500.00' in result['reply']
     assert 'Unrelated' not in result['reply']
+
+
+def test_provider_failure_is_reported_as_temporary_outage(agent_context,monkeypatch):
+    from backend.app.core.config import get_settings
+    monkeypatch.setenv('GROQ_API_KEY','unit-test-key');get_settings.cache_clear()
+    from backend.app.infrastructure.integrations import customer_planner
+    db,owner,cid,item=agent_context
+    def unavailable(*args,**kwargs):
+        raise TimeoutError('provider timeout')
+    monkeypatch.setattr(customer_planner,'plan_customer_task',unavailable)
+    result=customer_agent.respond(db,owner,cid,'What is the price of Cotton Tee?','price-provider-timeout','en')
+    assert result['status']=='handover' and result['reason']=='model_unavailable'
+    assert 'temporarily unavailable' in result['reply']
+    assert 'safely' not in result['reply']
+    assert not db.conversations.find_one({'_id':cid})['agent_memory'].get('selected_product_id')
+
+
+def test_storefront_provider_outage_does_not_block_next_question(owner_orders,monkeypatch):
+    from backend.app.core.config import get_settings
+    from backend.tests.test_uc03_owner_review_controls import _customer
+    from backend.app.infrastructure.integrations import customer_planner
+    client,db,headers,_=owner_orders
+    item=product(client,headers,stock=5)
+    customer=_customer(client,'Retry Buyer','retry-buyer@example.com')
+    monkeypatch.setenv('GROQ_API_KEY','unit-test-key');get_settings.cache_clear()
+    def unavailable(*args,**kwargs):raise TimeoutError('provider timeout')
+    monkeypatch.setattr(customer_planner,'plan_customer_task',unavailable)
+    url='/api/storefront/assistant/messages'
+    first=client.post(url,headers=customer,json={'text':'What is the price of Cotton Tee?','external_id':'outage-first','kind':'query'})
+    assert first.status_code==200,first.text
+    assert not first.json()['needs_owner_review']
+    cid=first.json()['conversation']['id']
+    # Reproduce a thread already trapped by the previous implementation.
+    db.conversations.update_one({'_id':cid},{'$set':{'mode':'human','handover_reason':'Customer agent needs owner assistance'}})
+    monkeypatch.setattr(customer_planner,'plan_customer_task',lambda *a,**k:{'task':'details','product_id':item['id']})
+    second=client.post(url,headers=customer,json={'text':'What is the price of Cotton Tee?','external_id':'outage-retry','kind':'query'})
+    assert second.status_code==200,second.text
+    assert not second.json()['needs_owner_review']
+    assert '1,500.00' in second.json()['conversation']['messages'][-1]['text']
+    assert client.post(f'/api/conversations/{cid}/handover',headers=headers,json={'mode':'human'}).status_code==200
+    third=client.post(url,headers=customer,json={'text':'What is its price?','external_id':'owner-still-controls','kind':'query'})
+    assert third.json()['needs_owner_review']

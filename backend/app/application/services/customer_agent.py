@@ -17,6 +17,7 @@ from . import order_service
 NO_ACTION=re.compile(r"\b(?:not|never|don't|dont|do not|mat|nahi|nahin)\b|نہیں|مت",re.I)
 AFFIRMATIVE=re.compile(r"\s*(?:yes|confirm|yes confirm|confirm order|haan|ji haan|tasdeeq|ہاں|جی ہاں|تصدیق)\s*[.!]?\s*",re.I)
 WORDS={
+ "temporarily_unavailable":{"en":"The AI service is temporarily unavailable. Please retry your question. Your saved account and orders are unchanged.","roman_ur":"AI service filhal dastiyab nahi. Apna sawal dobara bhejein. Aap ka account aur orders mehfooz hain.","ur":"AI سروس عارضی طور پر دستیاب نہیں۔ اپنا سوال دوبارہ بھیجیں۔ آپ کا اکاؤنٹ اور آرڈرز محفوظ ہیں۔"},
  "choose":{"en":"Please choose one product by its name or number.","roman_ur":"Ek product ka naam ya number batayein.","ur":"ایک پراڈکٹ کا نام یا نمبر بتائیں۔"},
  "unavailable":{"en":"The assistant could not finish safely. The owner can help; previously saved records are preserved.","roman_ur":"Assistant yeh kaam mukammal nahi kar saka. Owner madad karega; saved orders mehfooz hain.","ur":"اسسٹنٹ یہ کام مکمل نہیں کر سکا۔ مالک مدد کرے گا؛ محفوظ آرڈرز برقرار ہیں۔"},
  "no_action":{"en":"No order action was performed. Please specify the order to check its status.","roman_ur":"Order par koi action nahi hua. Status ke liye order batayein.","ur":"آرڈر پر کوئی کارروائی نہیں ہوئی۔ اسٹیٹس کے لیے آرڈر بتائیں۔"},
@@ -307,7 +308,7 @@ def respond(db,owner,cid,text,inbound_id,language,*,session=None,model=None,exte
                            created_at=datetime.now(timezone.utc).timestamp())
             memory['pending_action']=pending
         if result['status']=='handover':
-            result['reply']=_phrase('unavailable',lang)
+            result['reply']=(_phrase('temporarily_unavailable',lang) if result.get('reason') in ('model_unavailable','deadline') else _phrase('unavailable',lang))
             memory.pop('pending_action',None)
         memory.update(last_inbound=inbound_id,last_hash=fingerprint,last_result=result)
         db.conversations.update_one({'_id':cid,'owner_id':owner_id,'mode':'bot'}, {'$set':{'agent_memory':memory,'ai_mode':'agentic','agent_trace':result.get('trace',[]),'agent_status':result['status'],'updated_at':datetime.now(timezone.utc)}})

@@ -451,3 +451,20 @@ export const reconcileTcsOrder = (token, id) => request(`/api/orders/${encodeURI
 export const connectSavedWhatsApp = (token) => request('/api/integrations/whatsapp/connect-saved', token, { method: 'POST' });
 
 export const resolveTcsCancellation = (token, id, payload) => request(`/api/orders/${encodeURIComponent(id)}/tcs/resolve-cancellation`, token, { method: 'POST', body: JSON.stringify(payload) });
+
+
+export function getOwnerSignupStatus() {
+  return request('/api/account/signup-status', null, { cache: 'no-store' });
+}
+
+export function requestCustomerPasswordReset(email) {
+  return request('/api/storefront/accounts/password-reset/request', null, {
+    method: 'POST', body: JSON.stringify({ email }),
+  });
+}
+
+export function confirmCustomerPasswordReset(body) {
+  return request('/api/storefront/accounts/password-reset/confirm', null, {
+    method: 'POST', body: JSON.stringify(body),
+  });
+}

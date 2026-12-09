@@ -188,3 +188,71 @@ def test_customer_account_signup_needs_durable_mongo_not_disposable_fallback(dem
         "email": "alice@example.com", "password": "strong-passphrase-123",
     })
     assert login.status_code == 503 and "MONGODB_URI" in login.text
+
+
+def test_customer_password_recovery_preserves_account_and_revokes_old_session(demo,monkeypatch):
+    from backend.app.application.services import storefront_accounts as accounts
+    client,db,_,_=demo
+    _owner(client)
+    headers,info=_signup(client,'Recovery Buyer','recover-buyer@example.com')
+    monkeypatch.setenv('SMTP_HOST','127.0.0.1');get_settings.cache_clear()
+    sent=[]
+    monkeypatch.setattr(accounts,'send_customer_password_reset_email',lambda settings,email,code:sent.append((email,code)),raising=False)
+    requested=client.post('/api/storefront/accounts/password-reset/request',json={'email':'RECOVER-BUYER@example.com'})
+    unknown=client.post('/api/storefront/accounts/password-reset/request',json={'email':'missing@example.com'})
+    assert requested.status_code==200 and requested.json()==unknown.json()
+    assert len(sent)==1 and sent[0][1] not in requested.text
+    account=db.storefront_customers.find_one({'email':'recover-buyer@example.com'})
+    assert sent[0][1] not in str(account)
+    payload={'email':'recover-buyer@example.com','code':sent[0][1],'password':'new-customer-password-123'}
+    assert client.post('/api/storefront/accounts/password-reset/confirm',json=payload).status_code==200
+    assert client.post('/api/storefront/accounts/password-reset/confirm',json=payload).status_code==400
+    assert client.get('/api/storefront/accounts/me',headers=headers).status_code==401
+    assert client.post('/api/storefront/accounts/login',json={'email':payload['email'],'password':'strong-passphrase-123'}).status_code==401
+    signed=client.post('/api/storefront/accounts/login',json={'email':payload['email'],'password':payload['password']})
+    assert signed.status_code==200 and signed.json()['customer_id']==info['customer_id']
+
+
+def test_customer_reset_rejects_expired_code_and_missing_mail_configuration(demo,monkeypatch):
+    from backend.app.application.services import storefront_accounts as accounts
+    client,db,_,_=demo
+    _owner(client);_signup(client,'Expiry Buyer','expired-buyer@example.com')
+    monkeypatch.setenv('SMTP_HOST','');get_settings.cache_clear()
+    url='/api/storefront/accounts/password-reset/request'
+    assert client.post(url,json={'email':'expired-buyer@example.com'}).status_code==503
+    monkeypatch.setenv('SMTP_HOST','127.0.0.1');get_settings.cache_clear()
+    sent=[];monkeypatch.setattr(accounts,'send_customer_password_reset_email',lambda settings,email,code:sent.append(code),raising=False)
+    assert client.post(url,json={'email':'expired-buyer@example.com'}).status_code==200
+    assert client.post(url,json={'email':'expired-buyer@example.com'}).status_code==200
+    assert len(sent)==1
+    db.storefront_customers.update_one({'email':'expired-buyer@example.com'},{'$set':{'password_reset.expires_at':datetime.now(timezone.utc)-timedelta(seconds=1)}})
+    assert client.post('/api/storefront/accounts/password-reset/confirm',json={'email':'expired-buyer@example.com','code':sent[0],'password':'new-customer-password-123'}).status_code==400
+
+
+def test_reset_delivery_failure_removes_code_and_sessions_reject_after_cleanup_failure(demo,monkeypatch):
+    from backend.app.application.services import storefront_accounts as accounts
+    client,db,_,_=demo
+    owner_headers=_owner(client)
+    old_headers,_=_signup(client,'Session Buyer','session-buyer@example.com')
+    owner=db.owners.find_one({'role':'owner','demo':False})
+    account_id,email,code=accounts.prepare_password_reset(db,owner,'session-buyer@example.com')
+    def failed_delivery(*args):raise RuntimeError('test mail unavailable')
+    monkeypatch.setattr(accounts,'send_customer_password_reset_email',failed_delivery)
+    accounts.deliver_password_reset(db,get_settings(),account_id,email,code)
+    assert 'password_reset' not in db.storefront_customers.find_one({'_id':account_id})
+    db.storefront_customers.update_one({'_id':account_id},{'$unset':{'password_reset_requested_at':''}})
+    _,_,code=accounts.prepare_password_reset(db,owner,email)
+    def failed_cleanup(*args,**kwargs):raise RuntimeError('test cleanup unavailable')
+    monkeypatch.setattr(db.storefront_customer_sessions,'delete_many',failed_cleanup)
+    assert accounts.confirm_password_reset(db,owner,email,code,'new-session-password-123')
+    assert client.get('/api/storefront/accounts/me',headers=old_headers).status_code==401
+    assert client.get('/api/account/me',headers=owner_headers).status_code==200
+
+
+def test_customer_recovery_requests_are_rate_limited(demo,monkeypatch):
+    client,db,_,_=demo
+    _owner(client)
+    monkeypatch.setenv('SMTP_HOST','127.0.0.1');get_settings.cache_clear()
+    url='/api/storefront/accounts/password-reset/request'
+    for _ in range(5):assert client.post(url,json={'email':'unregistered@example.com'}).status_code==200
+    assert client.post(url,json={'email':'unregistered@example.com'}).status_code==429

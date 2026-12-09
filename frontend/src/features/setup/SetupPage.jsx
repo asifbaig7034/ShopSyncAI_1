@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { confirmPasswordReset, loginOwner, registerOwner, requestPasswordReset } from '../../api/client.js';
+import { confirmPasswordReset, getOwnerSignupStatus, loginOwner, registerOwner, requestPasswordReset } from '../../api/client.js';
 
 export default function SetupPage({ onAuthenticated }) {
   const [mode, setMode] = useState('login');
+  const [signupAvailable, setSignupAvailable] = useState(null);
   const [name, setName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [email, setEmail] = useState('');
@@ -14,6 +15,16 @@ export default function SetupPage({ onAuthenticated }) {
   const [busy, setBusy] = useState(false);
   const emailInput = useRef(null);
   const resetCodeInput = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    getOwnerSignupStatus().then((result) => {
+      if (active) setSignupAvailable(result.signup_available);
+    }).catch((error) => {
+      if (active) setNotice((current) => current || error.message);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (busy) return;
@@ -53,7 +64,12 @@ export default function SetupPage({ onAuthenticated }) {
         onAuthenticated(response);
       }
     } catch (error) {
-      setNotice(error.message);
+      if (mode === 'signup' && error.status === 409) {
+        setSignupAvailable(false);
+        setMode('login');
+        setPassword('');
+        setNotice('This shop already has an owner. Use the existing owner email to log in, or choose Forgot password.');
+      } else setNotice(error.message);
       setNoticeKind('error');
     } finally {
       setBusy(false);
@@ -87,9 +103,10 @@ export default function SetupPage({ onAuthenticated }) {
               <button className="button button--quiet" type="button" onClick={() => chooseMode('login')} disabled={busy}>Back to login</button>
             ) : <>
               <button className={`button ${mode === 'login' ? 'button--secondary' : 'button--quiet'}`} type="button" onClick={() => chooseMode('login')} disabled={busy}>Log in</button>
-              <button className={`button ${mode === 'signup' ? 'button--secondary' : 'button--quiet'}`} type="button" onClick={() => chooseMode('signup')} disabled={busy}>Create account</button>
+              <button className={`button ${mode === 'signup' ? 'button--secondary' : 'button--quiet'}`} type="button" onClick={() => chooseMode('signup')} disabled={busy || signupAvailable !== true}>Create account</button>
             </>}
           </div>
+          {signupAvailable === false && <p className="settings-help" role="status">This shop already has an owner account. Log in with the existing owner email, or use Forgot password. A second owner account cannot be created for this shop.</p>}
           <form className="auth-form" onSubmit={submit}>
             {mode === 'signup' && <>
               <label htmlFor="owner-name">Your name</label>
@@ -98,14 +115,14 @@ export default function SetupPage({ onAuthenticated }) {
               <input id="brand-name" required minLength="2" maxLength="120" autoComplete="organization" value={businessName} onChange={(event) => setBusinessName(event.target.value)} disabled={busy} />
             </>}
             <label htmlFor="owner-email">Email</label>
-            <input ref={emailInput} id="owner-email" type="email" required maxLength="254" autoComplete="email" readOnly={mode === 'reset'} value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
+            <input ref={emailInput} id="owner-email" type="email" required maxLength="254" autoComplete="section-owner username" readOnly={mode === 'reset'} value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
             {mode === 'reset' && <>
               <label htmlFor="owner-reset-code">Reset code</label>
               <input ref={resetCodeInput} id="owner-reset-code" type="text" required minLength="32" maxLength="128" autoComplete="one-time-code" value={resetCode} onChange={(event) => setResetCode(event.target.value)} disabled={busy} />
             </>}
             {mode !== 'forgot' && <>
               <label htmlFor="owner-password">{mode === 'reset' ? 'New password' : 'Password'}</label>
-              <input id="owner-password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
+              <input id="owner-password" type="password" required minLength={mode === 'login' ? undefined : 12} autoComplete={mode === 'login' ? 'section-owner current-password' : 'section-owner new-password'} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} />
             </>}
             {mode === 'reset' && <>
               <label htmlFor="owner-confirm-password">Confirm new password</label>
